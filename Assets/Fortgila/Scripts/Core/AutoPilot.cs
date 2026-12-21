@@ -232,7 +232,7 @@ namespace Fortgila
                         // Gravity test: lift the body 3 m above the ground and let it fall.
                         // Gravity must pull it back onto the floor (no hovering).
                         Vector3 cur = gm.rig.transform.position;
-                        respawnGroundY = Island.HeightAt(cur.x, cur.z);
+                        respawnGroundY = GroundColliderY(cur);
                         float solid = Mathf.Max(respawnGroundY, Island.WaterLevel);
                         Vector3 up = cur; up.y = solid + 3f;
                         gm.rig.transform.position = up;
@@ -253,7 +253,7 @@ namespace Fortgila
                         // respawn must put the player back on solid ground.
                         respawnBefore = p.move.respawnCount;
                         Vector3 below = gm.rig.transform.position;
-                        respawnGroundY = Island.HeightAt(below.x, below.z);
+                        respawnGroundY = GroundColliderY(below);
                         gm.rig.transform.position = new Vector3(below.x, below.y - 12f, below.z);
                         Next();
                     }
@@ -265,12 +265,23 @@ namespace Fortgila
                         Vector3 pos = gm.rig.transform.position;
                         bool ok = p.move.respawnCount > respawnBefore && pos.y > respawnGroundY - 1f;
                         Debug.Log("[FortgilaScript] RESPAWN " + (ok ? "OK" : "FAIL") + " count=" + p.move.respawnCount + " y=" + pos.y.ToString("0.00") + " groundY=" + respawnGroundY.ToString("0.00") + " grounded=" + p.move.grounded);
-                        Debug.Log("[FortgilaScript] AUTOPILOT_DONE");
+                        // Continue with the hand mapping + locomotion physics checks.
+                        // They log AUTOPILOT_DONE when they finish.
                         done = true;
+                        gameObject.AddComponent<PlayerPhysicsTest>();
                         Next();
                     }
                     break;
             }
+        }
+
+        // Real ground surface under a point: the world collider if present, else the height field.
+        static float GroundColliderY(Vector3 p)
+        {
+            float h = Island.HeightAt(p.x, p.z);
+            if (Physics.Raycast(new Vector3(p.x, h + 25f, p.z), Vector3.down, out RaycastHit hit, 60f, Layers.WorldMask, QueryTriggerInteraction.Ignore))
+                return hit.point.y;
+            return h;
         }
 
         static int LootCount()

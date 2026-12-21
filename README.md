@@ -48,7 +48,7 @@ Live checklist, test results and known bugs: [DEVELOPMENT_STATUS.md](DEVELOPMENT
 
 The match server is built into the app (`Assets/Fortgila/Scripts/Net/LocalServer.cs`).
 On the headset the SERVER row shows **STANDALONE (this device)** by default and
-**PLAY** starts a full 30-player match with bots inside the headset. No PC, no
+**READY** starts a full 30-player match with bots inside the headset. No PC, no
 network and no server process are needed.
 
 ### Optional: online play through the PC server
@@ -114,6 +114,53 @@ PROJ="$(pwd)/Fortgila"
   `Tools/shrink.ps1` prepare screenshots for review; `DumpTextures` (editor
   batch method) writes the generated maps to `Logs/textures`.
 
+## Hand alignment, collider/movement repair, home screen (session 7)
+
+- **Controller -> hand rotation mapping (`VRRig`)**: Unity XR reads
+  `deviceRotation` from the OpenXR **grip** pose. In that pose fingers point
+  along grip **-Y** (not +Z), and +X is the palm normal. The old code used the
+  grip rotation directly as the hand bone rotation, so virtual hands pointed
+  backward / rolled 90 degrees. Two constants (`GripToHandR`, `GripToHandL`,
+  from the OpenXR grip pose definition) now map hand bone axes (fingers +Z,
+  palm -Y, thumb -X right / +X left) to grip axes (fingers -Y, palm +X right /
+  -X left, thumb -Z). Hand rotation = `anchor.rotation * map`; the first-person
+  model, remote arms, and the weapon mount (now in the hand frame) all use it.
+  Desktop axis test `HAND_MAP OK`.
+- **Colliders**: audit (`PlayerColliderDebug`, test builds only) shows the
+  player has **0 Unity colliders, 0 Rigidbodies, 0 CharacterControllers**.
+  There is no chest collider, so the oversized-chest theory is not the cause.
+  The code shapes are one body sphere (r 0.30, center 0.30 above feet) and two
+  hand spheres (r 0.115). Test builds show them as red translucent spheres.
+- **Floating / glitching fixes (`GorillaPlayer`)**: the body sphere no longer
+  collides with walkable ground (floor/slope normals > 0.55 are handled only by
+  the ground ray), so uneven terrain no longer pushes the body up every frame;
+  `Physics.SyncTransforms()` runs before hand/ground queries so hand contact
+  sees the current tracked pose; the body-to-head leash is 0.62 m so roomscale
+  walking drags the body along; standing floor assist reaches to 1.02 m above
+  the feet (full strength at 0.62 m) so a standing player can push the air near
+  the floor to walk; a fast down stroke jumps (boost 1.7x, cap 9 m/s); pulling
+  down on a wall climbs; GRIP still holds/climbs; resting hands never suspend
+  gravity.
+- **Gorilla Tag locomotion research**: Another Axiom GorillaLocomotion (MIT) —
+  hand velocity history, body moves opposite to the hand on the surface, launch
+  from averaged hand speed, head/arm reach checks; plus OpenXR grip pose spec.
+  Adapted to this project's own XR rig and sphere body (no rigidbody or extra
+  prefab).
+- **New automated physics checks** (`PlayerPhysicsTest`, desktop test build):
+  `HAND_MAP OK`, `COLLIDERS playerColliders=0`, `GROUND_PUSH OK` (hand on pad
+  dragged back moves body +0.28 m forward), `JUMP OK` (rise 0.47 m, lands),
+  `WALL_PUSH OK` (rise 0.42 m), `CLIMB_HOLD OK` (grip holds, dy 0.00),
+  `CLIMB OK` (rise 0.39 m). Gravity/respawn checks now use the real terrain
+  collider height.
+- **Home screen (`UIManager.BuildMenu`)**: adjusted to the supplied reference —
+  white FORTGILA logo, top tabs, currency chips, SEASON 4 strip, green LEVEL 3
+  badge with 150/150 XP, BATTLE PASS card, TIER 1 bar, three reference daily
+  challenges (+500, empty checkboxes), monkey on the glowing platform with
+  four empty squad slots, right GAME MODE / SQUAD / CHANGE MODE / SQUAD FILL /
+  yellow **READY** button, bottom GLOBAL / INSPECT CHALLENGES bar. Windows
+  screenshot reviewed; VR click not yet tested on hardware.
+- Not tested on a Quest 3S (no headset connected).
+
 ## Articulated player model, finger tracking, movement fix (session 6)
 
 - **Articulated monkey (`MonkeyModel.cs`)**: static body + head mesh (no legs)
@@ -153,8 +200,9 @@ PROJ="$(pwd)/Fortgila"
   navy background, top tabs (LOBBY highlighted yellow), player panel on the
   left (level, XP bar, season, Battle Pass, daily challenges), the 3D monkey
   character on a glowing circular platform in the center, game mode panel on
-  the right (SQUAD, mode icons, SQUAD FILL) and the big yellow **PLAY** button.
-  Only PLAY works; the tabs and lobby controls are visual placeholders. Old
+  the right (SQUAD, SQUAD FILL) and the big yellow **READY** button (called
+  PLAY before session 7). Only READY works; the tabs and lobby controls are
+  visual placeholders. Old
   menu tools (NAME, SERVER, SETTINGS, UPDATE, QUIT) are small footer buttons.
 - **Gorilla avatar** (`MonkeyModel.cs`): monkey head with brow, muzzle, eyes,
   nostrils, mouth, ears and fur tufts; rounded torso; two long arms with hands,

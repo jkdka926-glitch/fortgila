@@ -1,6 +1,103 @@
 # Fortgila — Development Status
 
-Last updated: 2026-12-21 (session 6)
+Last updated: 2026-12-21 (session 7)
+
+## Session 7 — Hand alignment, collider/movement repair, home screen
+
+Status: code implemented, Windows build + automated tests pass, Android APK
+built. **NOT tested on a Quest 3S** (no headset/ADB device on this PC), so all
+headset-only items stay blocked / untested.
+
+### Root causes found in the code
+1. **Wrong hand rotation source.** `VRRig` read `deviceRotation`, which Unity
+   XR fills from the OpenXR **grip** pose. In the grip pose the fingers point
+   along **-Y** and +X is the palm normal; the code used the raw grip rotation
+   as the hand bone rotation (hand bone: fingers +Z, palm -Y). Result: virtual
+   hands pointed backward and rolled about 90 degrees, so the user had to
+   twist the real controller to make them look right.
+2. **No chest collider.** Collider audit: the player has 0 Unity colliders,
+   0 Rigidbodies, 0 CharacterControllers. The "oversized chest collider"
+   theory is not the cause. Body = code sphere r 0.30 (center 0.30 above
+   feet), hands = code spheres r 0.115.
+3. **Ground sphere push-up.** `GorillaPlayer.PushOutOfGeometry` pushed the
+   body sphere out of uneven terrain every frame (upward normal), fighting
+   `GroundCheck` and causing hover / shaking near the ground.
+4. **Stale physics transforms.** Hand and rig transforms changed in
+   `VRRig.Tick` but physics queries ran the same frame without
+   `Physics.SyncTransforms()`, so hand contact / ground rays could use stale
+   poses.
+5. **Standing players could not push the floor.** Ground assist started only
+   below 0.70 m; hands hang at about 0.8-1.0 m, so a standing player had no
+   way to push off the floor and move.
+
+### Fixes and new systems
+- [x] Controller -> hand mapping constants (`VRRig.GripToHandR/L`) derived from
+  the OpenXR grip pose definition; hand world rotation = grip * map; first
+  person, remote arms and weapon mount (hand frame) updated. Desktop axis test
+  `HAND_MAP OK` (R fingers (0,-1,0) palm (1,0,0); L fingers (0,-1,0) palm
+  (-1,0,0); grip -Y equals hand fingers). [ ] On-device check.
+- [x] Player collider audit + debug spheres in test builds
+  (`PlayerColliderDebug`): `COLLIDERS playerColliders=0 uiPanelColliders=7
+  rigidbodies=0 charControllers=0 chestCollider=none bodySphere=r0.30
+  centerOffset=0.30 handSphere=r0.115`. Debug spheres seen in desktop
+  screenshot of a test match.
+- [x] Movement / floating (`GorillaPlayer`): walkable ground ignored by body
+  sphere collision (normals > 0.55 handled only by the ground ray);
+  `Physics.SyncTransforms()` before hand/ground queries; body-to-head leash
+  0.62 m for roomscale walking; ground assist reach 1.02 m (full at 0.62 m);
+  jump threshold 2.2 m/s with 1.7x boost (cap 9 m/s); pulling down on a wall
+  climbs; GRIP hold unchanged; resting hands never suspend gravity.
+- [x] Locomotion research: Another Axiom GorillaLocomotion (MIT) principles
+  (hand sticks to surface, body moves opposite hand velocity, launch from hand
+  speed, arm reach limit, head collision) and OpenXR grip pose spec; adapted
+  to this project's own XR rig and sphere body.
+- [x] Automated physics checks (desktop): `GRAVITY OK` drop 3.00 m lands,
+  `RESPAWN OK`, `GROUND_PUSH OK` moved (0, 0.04, 0.28), `JUMP OK` rise 0.47
+  landed, `WALL_PUSH OK` rise 0.42, `CLIMB_HOLD OK` dy 0.00, `CLIMB OK`
+  rise 0.39. All older E2E markers still OK; server tests 12/12.
+- [x] First-person / remote hands use the mapped rotation; weapon holder
+  mounted with the hand mapping. Desktop match screenshot reviewed.
+- [x] Home screen (`UIManager.BuildMenu`) rebuilt to the supplied reference:
+  white logo + tabs + currency chips, SEASON 4 strip, green LEVEL 3 badge
+  150/150 XP, BATTLE PASS card, TIER 1 bar, three reference daily challenges
+  with +500 and empty checkboxes, monkey on glowing platform with four empty
+  squad slots, GAME MODE / SQUAD / CHANGE MODE / SQUAD FILL, yellow READY
+  button, GLOBAL / INSPECT CHALLENGES bottom bar. Desktop screenshot reviewed;
+  READY still calls `RequestQueue()`. [ ] VR check (pointer click/readability).
+- [x] Windows build 0 errors; Android build 0 errors `Builds/Android/Fortgila.apk`.
+- [!] Blocked: Quest 3S on-device test — no headset connected to this PC.
+
+### Section 7 required checklist
+- [x] Investigate controller rotation mismatch
+- [/] Fix left wrist alignment (spec-derived mapping + desktop axis test; VR check pending)
+- [/] Fix right wrist alignment (same)
+- [/] Fix palm orientation (mapping gives palm +X right / -X left of grip; VR check pending)
+- [/] Fix finger orientation (fingers along grip -Y; VR check pending)
+- [ ] Test natural controller positions — blocked: no headset
+- [x] Inspect player colliders (audit + debug spheres)
+- [x] Investigate oversized chest collider theory (disproven: no chest collider)
+- [x] Fix ground detection (ray + height field, SyncTransforms, desktop tests OK)
+- [x] Fix gravity (`GRAVITY OK`)
+- [/] Fix floating (terrain push-up removed; desktop OK; VR check pending)
+- [/] Fix movement glitches (desktop physics tests OK; VR feel pending)
+- [x] Research Gorilla Tag-style Unity locomotion
+- [x] Implement improved locomotion (adapted to existing rig; desktop tests OK)
+- [x] Test ground pushing (`GROUND_PUSH OK`)
+- [x] Test climbing (`CLIMB_HOLD OK`, `CLIMB OK`)
+- [x] Test jumping (`JUMP OK`)
+- [x] Test wall pushing (`WALL_PUSH OK`)
+- [ ] Test Quest 3S controller tracking — blocked: no headset
+- [x] Recreate supplied home UI reference (Windows screenshot reviewed)
+- [/] Test the home UI inside VR — blocked: no headset (readable on desktop only)
+- [x] Build and test the project (Windows E2E, server 12/12, Android APK)
+
+Not done yet / open risks:
+- No on-device check was possible. Hand mapping is derived from the OpenXR grip
+  pose spec and matches the axis test, but real Quest controller poses, wrist
+  feel, finger input and menu pointer clicks still need a headset run.
+- Pushing feel in VR (swing speed, jump height, climb speed) is untested.
+- Remote human arms use the same mapping and were only tested by the axis test
+  and compile.
 
 ## Session 6 — Player model, arm tracking and movement fix
 

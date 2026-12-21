@@ -31,7 +31,9 @@ namespace Fortgila
 
         public const float MinPushSpeed = 0.35f;      // a hand slower than this does not push
         public const float MaxPushSpeed = 9f;
-        public const float GroundReach = 0.70f;       // low hands above the feet count as floor push (standing players)
+        public const float GroundReach = 0.62f;        // full ground assist below this hand height above the feet
+        public const float GroundAssistReach = 1.02f;  // low moving hands below this height count as a floor push (standing players)
+        public const float JumpSpeed = 2.2f;           // upward launch speed needed to leave the ground (a hard down push)
 
         public int respawnCount;
         public int groundPushes, wallPushes;
@@ -53,6 +55,9 @@ namespace Fortgila
             var rig = VRRig.I;
             if (!physicsOn || rig == null) return;
             dt = Mathf.Clamp(dt, 0.0005f, 0.04f);
+            // Hand anchors moved this frame in VRRig.Tick: make the physics queries
+            // below (hand contact, ground ray, body sphere) see the current poses.
+            Physics.SyncTransforms();
 
             float now = Time.time;
             Vector3 pos = transform.position;
@@ -74,14 +79,30 @@ namespace Fortgila
             // ---- 2. Velocity ----
             if (pushing)
             {
-                // Body moves opposite to the hand motion on the surface.
+                // Body moves opposite to the hand motion on the surface (Gorilla Tag rule).
                 Vector3 launch = -(push / contacts) * Mathf.Max(0.1f, IgnoreArmPower);
-                if (launch.y > 0.5f) launch.y = Mathf.Min(launch.y * 1.3f, 8.5f);   // jump boost, capped
+                bool wall = wallContacts > 0;
+                if (launch.y > JumpSpeed)
+                {
+                    // Fast down stroke: jump (boosted and capped).
+                    launch.y = Mathf.Min(launch.y * 1.7f, 9.0f);
+                    grounded = false;
+                }
+                else if (wall && launch.y > 0.35f)
+                {
+                    // Pulling down on a wall climbs up (Gorilla Tag climbing).
+                    launch.y = Mathf.Min(launch.y * 1.15f, 6.5f);
+                    grounded = false;
+                }
+                else if (grounded)
+                {
+                    // Normal arm swings while standing only move along the floor, never hop.
+                    launch.y = 0f;
+                }
                 if (launch.sqrMagnitude > MaxSpeed * MaxSpeed) launch = launch.normalized * MaxSpeed;
                 // Ground pushes react fast (snappy jump); wall climbs are smoother.
                 float blend = wallContacts > 0 && wallContacts == contacts ? 0.6f : 0.8f;
                 velocity = Vector3.Lerp(velocity, launch, blend);
-                if (launch.y > 1.5f) grounded = false;
                 if (bestSpeed > 0.4f) lastSwingTime = now;
                 // small friction while pushing along the ground, no friction in the air
                 float damp = grounded ? 2.5f : 0.12f;
@@ -138,10 +159,11 @@ namespace Fortgila
                 grounded = true; airTime = 0f;
             }
 
-            // Keep the body under the head so physical walking drags the body along (XZ only, never Y).
+            // Keep the body under the head so physical roomscale walking drags the body
+            // along (XZ only, never Y). Short leash so the body never trails 2 m behind.
             Vector3 hp = rig.cam.transform.position;
             Vector3 flat = hp - transform.position; flat.y = 0f;
-            const float eyeReach = 2.2f;
+            const float eyeReach = 0.62f;
             if (flat.magnitude > eyeReach) transform.position += flat.normalized * (flat.magnitude - eyeReach);
 
             // Remember a safe standing spot.
@@ -177,11 +199,14 @@ namespace Fortgila
                 }
             }
             float aboveFeet = hp.y - transform.position.y;
+            float gain = 1f;
             // Standing ground assist: a low moving hand near the floor counts as a ground push even
-            // without touching geometry, so a standing player can swing the arms to move / jump.
-            if (!touch && grounded && !climbing && aboveFeet < GroundReach && aboveFeet > -0.35f && !gripping)
+            // without touching geometry, so a standing player can push the air near the floor to
+            // walk / jump. Full strength at knee height and below, fading out at waist height.
+            if (!touch && grounded && !climbing && !gripping && aboveFeet < GroundAssistReach && aboveFeet > -0.35f)
             {
-                touch = true; n = Vector3.up; haveNormal = true;
+                gain = Mathf.Clamp01((GroundAssistReach - aboveFeet) / (GroundAssistReach - GroundReach));
+                if (gain > 0.15f) { touch = true; n = Vector3.up; haveNormal = true; }
             }
             hand.touching = touch;
             if (!touch || !haveNormal) return;
@@ -195,7 +220,7 @@ namespace Fortgila
                 // Floor / top of a surface: only a moving hand pushes. A resting hand does nothing,
                 // so tracking jitter can never suspend gravity or keep the player hovering.
                 if (speed < MinPushSpeed) return;
-                push += hv; contacts++; groundPushes++;
+                push += hv * gain; contacts++; groundPushes++;
                 if (speed > bestSpeed) bestSpeed = speed;
                 return;
             }
@@ -225,8 +250,12 @@ namespace Fortgila
                 Vector3 cp = cols[i].ClosestPoint(center);
                 Vector3 d = center - cp;
                 float m = d.magnitude;
-                if (m < 0.001f) d = Vector3.up;
-                else d /= m;
+                if (m < 0.001f) continue;
+                d /= m;
+                // Walkable ground (floor, slope) is handled by GroundCheck. Pushing the
+                // body sphere out of uneven terrain lifted the player every frame and
+                // made the body hover / shake on the ground.
+                if (d.y > 0.55f) continue;
                 float pen = Radius - m;
                 if (pen > 0f)
                 {
@@ -333,7 +362,7 @@ namespace Fortgila
             {
                 float step = Mathf.Min(remaining, 0.2f);
                 Vector3 center = pos + Vector3.up * CenterOffset;
-                if (Physics.SphereCast(center, Radius, dir, out RaycastHit hit, step, Layers.WorldMask, QueryTriggerInteraction.Ignore))
+                if (Physics.SphereCast(center, Radius, dir, out RaycastHit hit, step, Layers.WorldMask, QueryTriggerInteraction.Ignore) && hit.normal.y <= 0.55f)
                 {
                     pos += dir * Mathf.Max(0f, hit.distance - 0.01f);
                     Vector3 slide = Vector3.ProjectOnPlane(dir, hit.normal);

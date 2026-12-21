@@ -124,6 +124,8 @@ namespace Fortgila
             {
                 Debug.Log("[FortgilaTest] boot ok, target " + ServerUrl + " local=" + net.IsLocal);
                 Cursor.lockState = CursorLockMode.None;
+                // Test builds: show the player collision shapes (body + hand spheres).
+                PlayerColliderDebug.Attach(rig.gameObject);
             }
         }
 

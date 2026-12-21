@@ -116,11 +116,14 @@ namespace Fortgila
             menuPanel = UIFactory.Panel("MainMenu", uiRoot, 1600, 900, Navy, 0.00112f);
             var t = menuPanel.transform;
             UIFactory.ImgFill(t, new Color(0.035f, 0.065f, 0.140f, 0.95f), UIFactory.gradientSprite);
+            // Floor band + horizon line, like the dark lobby floor in the reference.
+            UIFactory.Img(t, 0, 596, 1600, 256, new Color(0.050f, 0.090f, 0.190f, 0.55f));
+            UIFactory.Img(t, 0, 596, 1600, 2, new Color(0.30f, 0.52f, 0.90f, 0.35f));
 
             // ---- top navigation bar ----
             UIFactory.Img(t, 0, 0, 1600, 74, new Color(0.015f, 0.028f, 0.065f, 0.96f));
             UIFactory.Img(t, 0, 72, 1600, 2, new Color(0.99f, 0.79f, 0.10f, 0.75f));
-            UIFactory.Label(t, 24, 10, 170, 54, "FORTGILA", 30, TextAnchor.MiddleLeft, Gold, FontStyle.Bold);
+            UIFactory.Label(t, 24, 10, 170, 54, "FORTGILA", 32, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
             string[] tabs = { "LOBBY", "BATTLE PASS", "CHALLENGES", "LOCKER", "ITEM SHOP", "PROFILE", "LEADERBOARDS", "STORE" };
             float[] tabW = { 104f, 148f, 148f, 104f, 140f, 118f, 170f, 96f };
             float tx = 200f;
@@ -132,46 +135,55 @@ namespace Fortgila
                     UIFactory.DecoButton(menuPanel, tx, 14, tabW[i], 46, tabs[i], 16, new Color(0.075f, 0.105f, 0.185f, 0.95f), new Color(0.14f, 0.205f, 0.345f, 1f), new Color(0.80f, 0.85f, 0.93f, 1f));
                 tx += tabW[i] + 6f;
             }
-            UIFactory.Label(t, 1180, 20, 396, 34, "SEASON 4  ·  CHAPTER 1", 15, TextAnchor.MiddleRight, new Color(0.85f, 0.74f, 0.42f, 1f), FontStyle.Bold);
+            // Top-right currency / menu chips (visual only, like the reference).
+            UIFactory.Img(t, 1180, 18, 86, 36, new Color(0.06f, 0.10f, 0.20f, 0.95f));
+            UIFactory.Img(t, 1188, 25, 22, 22, Cyan);
+            UIFactory.Label(t, 1196, 25, 64, 22, "0", 15, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Img(t, 1274, 18, 86, 36, new Color(0.06f, 0.10f, 0.20f, 0.95f));
+            UIFactory.Img(t, 1282, 25, 22, 22, Gold);
+            UIFactory.Label(t, 1290, 25, 64, 22, "0", 15, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.DecoButton(menuPanel, 1368, 18, 74, 36, "MENU", 13, new Color(0.08f, 0.12f, 0.22f, 0.95f), new Color(0.16f, 0.24f, 0.40f, 1f), UIFactory.TextCol);
+            UIFactory.Label(t, 1450, 22, 134, 28, "SEASON 4", 13, TextAnchor.MiddleRight, new Color(0.85f, 0.74f, 0.42f, 1f), FontStyle.Bold);
 
             // ---- left: player information ----
             UIFactory.Img(t, 36, 96, 400, 684, new Color(0.035f, 0.060f, 0.125f, 0.92f));
             UIFactory.Img(t, 36, 96, 4, 684, Gold);
-            Icon(t, 56, 108, 24, "P", new Color(0.16f, 0.48f, 0.78f, 1f));
-            UIFactory.Label(t, 88, 106, 300, 28, "PLAYER PROFILE", 16, TextAnchor.MiddleLeft, UIFactory.Dim, FontStyle.Bold);
-            // Level badge.
-            UIFactory.Img(t, 56, 142, 88, 72, Gold);
-            UIFactory.Label(t, 56, 146, 88, 20, "LEVEL", 12, TextAnchor.MiddleCenter, GoldDark, FontStyle.Bold);
-            UIFactory.Label(t, 56, 160, 88, 48, "27", 36, TextAnchor.MiddleCenter, GoldDark, FontStyle.Bold);
-            nameText = UIFactory.Label(t, 160, 144, 260, 36, "Player", 26, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
-            UIFactory.Label(t, 160, 180, 260, 22, "ONLINE  ·  READY", 14, TextAnchor.MiddleLeft, Green, FontStyle.Bold);
-            // XP progress.
-            UIFactory.Label(t, 56, 226, 190, 20, "XP PROGRESS", 13, TextAnchor.MiddleLeft, UIFactory.Dim, FontStyle.Bold);
-            UIFactory.Label(t, 240, 226, 176, 20, "12,480 / 20,000", 13, TextAnchor.MiddleRight, UIFactory.TextCol);
-            UIFactory.Img(t, 56, 250, 360, 12, new Color(0.09f, 0.13f, 0.23f, 0.95f));
-            xpFill = UIFactory.Img(t, 56, 251, 360, 10, Gold);
-            xpFill.type = Image.Type.Filled; xpFill.fillMethod = Image.FillMethod.Horizontal; xpFill.fillAmount = 0.624f;
+            UIFactory.Img(t, 56, 102, 360, 30, new Color(0.09f, 0.15f, 0.28f, 0.95f));
+            Icon(t, 62, 106, 22, "S", new Color(0.20f, 0.62f, 0.95f, 1f));
+            UIFactory.Label(t, 92, 102, 300, 30, "SEASON 4", 16, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            // Level badge (green, like the reference).
+            UIFactory.Img(t, 56, 146, 88, 74, new Color(0.18f, 0.70f, 0.36f, 1f));
+            UIFactory.Label(t, 56, 150, 88, 20, "LEVEL", 12, TextAnchor.MiddleCenter, GoldDark, FontStyle.Bold);
+            UIFactory.Label(t, 56, 164, 88, 50, "3", 38, TextAnchor.MiddleCenter, GoldDark, FontStyle.Bold);
+            nameText = UIFactory.Label(t, 160, 146, 260, 36, "Player", 26, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 160, 182, 260, 22, "ONLINE  ·  READY", 14, TextAnchor.MiddleLeft, Green, FontStyle.Bold);
+            // XP progress (full, like the reference).
+            UIFactory.Label(t, 56, 234, 190, 20, "XP PROGRESS", 13, TextAnchor.MiddleLeft, UIFactory.Dim, FontStyle.Bold);
+            UIFactory.Label(t, 240, 234, 176, 20, "150 / 150", 13, TextAnchor.MiddleRight, UIFactory.TextCol);
+            UIFactory.Img(t, 56, 258, 360, 12, new Color(0.09f, 0.13f, 0.23f, 0.95f));
+            xpFill = UIFactory.Img(t, 56, 259, 360, 10, Gold);
+            xpFill.type = Image.Type.Filled; xpFill.fillMethod = Image.FillMethod.Horizontal; xpFill.fillAmount = 1f;
             // Season card.
-            UIFactory.Img(t, 56, 280, 360, 68, NavyCard);
-            UIFactory.Img(t, 56, 280, 4, 68, Cyan);
-            Icon(t, 70, 296, 34, "S", new Color(0.20f, 0.62f, 0.95f, 1f));
-            UIFactory.Label(t, 114, 288, 290, 24, "CHAPTER 1  ·  SEASON 4", 17, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
-            UIFactory.Label(t, 114, 314, 290, 22, "OPERATION WILD ISLAND  ·  14 DAYS LEFT", 12, TextAnchor.MiddleLeft, UIFactory.Dim);
+            UIFactory.Img(t, 56, 288, 360, 64, NavyCard);
+            UIFactory.Img(t, 56, 288, 4, 64, Cyan);
+            Icon(t, 70, 302, 34, "B", Gold);
+            UIFactory.Label(t, 114, 296, 290, 24, "BATTLE PASS  ·  SEASON 4", 16, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 114, 322, 290, 22, "WEEKLY CHALLENGES AND MORE!", 12, TextAnchor.MiddleLeft, UIFactory.Dim);
             // Battle pass.
-            Icon(t, 56, 364, 24, "B", Gold);
-            UIFactory.Label(t, 88, 362, 180, 28, "BATTLE PASS", 15, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
-            UIFactory.Label(t, 240, 362, 176, 28, "TIER 12 / 100", 14, TextAnchor.MiddleRight, Gold, FontStyle.Bold);
-            UIFactory.Img(t, 56, 396, 360, 12, new Color(0.09f, 0.13f, 0.23f, 0.95f));
-            bpFill = UIFactory.Img(t, 56, 397, 360, 10, Cyan);
-            bpFill.type = Image.Type.Filled; bpFill.fillMethod = Image.FillMethod.Horizontal; bpFill.fillAmount = 0.12f;
-            UIFactory.Label(t, 56, 414, 360, 18, "2,450 / 9,000 XP TO THE NEXT TIER", 11, TextAnchor.MiddleLeft, UIFactory.Dim);
-            // Daily challenges.
-            Icon(t, 56, 448, 24, "D", Cyan);
-            UIFactory.Label(t, 88, 446, 220, 28, "DAILY CHALLENGES", 15, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
-            UIFactory.Label(t, 290, 446, 126, 28, "RESETS IN 14H", 11, TextAnchor.MiddleRight, UIFactory.Dim);
-            Challenge(t, 480, "M", new Color(0.92f, 0.65f, 0.15f), "Play 3 matches", 0.33f, "1 / 3");
-            Challenge(t, 540, "E", new Color(0.90f, 0.35f, 0.32f), "Get 2 eliminations", 1f, "2 / 2");
-            Challenge(t, 600, "H", new Color(0.30f, 0.75f, 0.45f), "Harvest 150 materials", 0.63f, "95 / 150");
+            Icon(t, 56, 372, 24, "T", Cyan);
+            UIFactory.Label(t, 88, 370, 180, 28, "TIER 1", 15, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 240, 370, 176, 28, "9 / 10", 14, TextAnchor.MiddleRight, Gold, FontStyle.Bold);
+            UIFactory.Img(t, 56, 404, 360, 12, new Color(0.09f, 0.13f, 0.23f, 0.95f));
+            bpFill = UIFactory.Img(t, 56, 405, 360, 10, Cyan);
+            bpFill.type = Image.Type.Filled; bpFill.fillMethod = Image.FillMethod.Horizontal; bpFill.fillAmount = 0.9f;
+            UIFactory.Label(t, 56, 422, 360, 18, "1,000 XP TO THE NEXT TIER", 11, TextAnchor.MiddleLeft, UIFactory.Dim);
+            // Daily challenges (same rows as the reference).
+            UIFactory.Img(t, 56, 452, 360, 28, new Color(0.09f, 0.15f, 0.28f, 0.95f));
+            UIFactory.Label(t, 66, 452, 240, 28, "DAILY CHALLENGES", 14, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 290, 452, 118, 28, "RESETS IN 14H", 11, TextAnchor.MiddleRight, UIFactory.Dim);
+            Challenge(t, 488, "6", new Color(0.92f, 0.65f, 0.15f), "Place Top 6 in Squads", 0f, "0 / 1");
+            Challenge(t, 548, "S", new Color(0.90f, 0.35f, 0.32f), "Sniper Rifle Eliminations", 0f, "0 / 1");
+            Challenge(t, 608, "E", new Color(0.30f, 0.75f, 0.45f), "Eliminate Opponents", 0f, "0 / 10");
             // Connection status, server, footer buttons (existing menu features kept).
             statusText = UIFactory.Label(t, 56, 664, 360, 22, "Connecting...", 14, TextAnchor.MiddleLeft, Cyan, FontStyle.Bold);
             urlText = UIFactory.Label(t, 56, 688, 360, 18, "SERVER  ws://127.0.0.1:7777", 11, TextAnchor.MiddleLeft, UIFactory.Dim);
@@ -185,52 +197,48 @@ namespace Fortgila
                 () => GameManager.I.QuitGame(),
             };
             for (int i = 0; i < fLabels.Length; i++)
-                UIFactory.Button(menuPanel, 56 + i * 73, 714, 68, 42, fLabels[i], 12, fActions[i], CardLine, new Color(0.20f, 0.30f, 0.50f, 1f), UIFactory.AccentSel);
+                UIFactory.Button(menuPanel, 56 + i * 73, 714, 70, 42, fLabels[i], 11, fActions[i], CardLine, new Color(0.20f, 0.30f, 0.50f, 1f), UIFactory.AccentSel);
             diagText = UIFactory.Label(t, 56, 760, 360, 18, "XR: ...", 10, TextAnchor.MiddleLeft, UIFactory.Dim);
 
             // ---- center: character display ----
             UIFactory.ImgSprite(t, 420, 120, 760, 660, new Color(0.15f, 0.42f, 0.88f, 0.42f), UIFactory.radialSprite);
             UIFactory.ImgSprite(t, 430, 470, 740, 330, new Color(0.10f, 0.30f, 0.72f, 0.30f), UIFactory.radialSprite);
-            UIFactory.Label(t, 470, 92, 660, 20, "YOUR CHARACTER", 12, TextAnchor.MiddleCenter, UIFactory.Dim, FontStyle.Bold);
-            lobbyName = UIFactory.Label(t, 470, 114, 660, 42, "PLAYER", 30, TextAnchor.MiddleCenter, UIFactory.TextCol, FontStyle.Bold);
-            lobbyStatus = UIFactory.Label(t, 470, 152, 660, 24, "READY  ·  SELECTED MODE: SQUAD", 15, TextAnchor.MiddleCenter, Gold, FontStyle.Bold);
+            // Empty squad slots around the character (visual only, like the reference).
+            float[] slotX = { 438f, 546f, 946f, 1054f };
+            for (int i = 0; i < slotX.Length; i++)
+                UIFactory.DecoButton(menuPanel, slotX[i], 420, 62, 62, "+", 28, new Color(0.055f, 0.085f, 0.165f, 0.80f), new Color(0.12f, 0.19f, 0.34f, 1f), new Color(0.80f, 0.86f, 0.95f, 1f));
+            lobbyName = UIFactory.Label(t, 470, 108, 660, 42, "PLAYER", 30, TextAnchor.MiddleCenter, UIFactory.TextCol, FontStyle.Bold);
+            lobbyStatus = UIFactory.Label(t, 470, 148, 660, 24, "Not Ready", 15, TextAnchor.MiddleCenter, new Color(0.85f, 0.88f, 0.94f, 1f), FontStyle.Bold);
             BuildLobbyStage(t);
 
-            // ---- right: game mode panel ----
-            UIFactory.Img(t, 1164, 96, 400, 636, new Color(0.035f, 0.060f, 0.125f, 0.92f));
-            Icon(t, 1184, 110, 24, "G", new Color(0.16f, 0.48f, 0.78f, 1f));
-            UIFactory.Label(t, 1216, 108, 300, 28, "GAME MODE", 16, TextAnchor.MiddleLeft, UIFactory.Dim, FontStyle.Bold);
+            // ---- right: game mode panel (reference style) ----
+            UIFactory.Img(t, 1164, 96, 400, 556, new Color(0.035f, 0.060f, 0.125f, 0.92f));
+            UIFactory.Img(t, 1164, 96, 4, 556, Gold);
+            UIFactory.Label(t, 1196, 118, 340, 24, "GAME MODE", 15, TextAnchor.MiddleLeft, UIFactory.Dim, FontStyle.Bold);
             // Large SQUAD selection box.
-            UIFactory.Img(t, 1184, 150, 360, 158, new Color(0.075f, 0.120f, 0.225f, 0.96f));
-            UIFactory.Img(t, 1184, 150, 360, 4, Gold);
-            UIFactory.Img(t, 1204, 180, 72, 72, Gold);
-            UIFactory.Label(t, 1204, 180, 72, 72, "SQ", 24, TextAnchor.MiddleCenter, GoldDark, FontStyle.Bold);
-            UIFactory.Label(t, 1292, 176, 240, 54, "SQUAD", 42, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
-            UIFactory.Label(t, 1292, 230, 240, 22, "4 PLAYERS  ·  30 IN MATCH", 12, TextAnchor.MiddleLeft, Gold, FontStyle.Bold);
-            UIFactory.Label(t, 1204, 270, 320, 22, "Battle Royale  ·  Build  ·  Last one standing wins", 12, TextAnchor.MiddleLeft, UIFactory.Dim);
-            // Small game mode icons (visual only).
-            string[] modes = { "SOLO", "DUO", "SQUAD", "50v50" };
-            for (int i = 0; i < modes.Length; i++)
-            {
-                float mx = 1184 + i * 90;
-                if (i == 2) UIFactory.DecoButton(menuPanel, mx, 322, 80, 62, modes[i], 14, Gold, GoldHover, GoldDark, true);
-                else UIFactory.DecoButton(menuPanel, mx, 322, 80, 62, modes[i], 14, CardLine, new Color(0.17f, 0.26f, 0.44f, 1f), new Color(0.82f, 0.87f, 0.95f, 1f));
-            }
-            UIFactory.DecoButton(menuPanel, 1184, 398, 360, 48, "CHANGE MODE", 17, new Color(0.11f, 0.17f, 0.31f, 1f), new Color(0.18f, 0.27f, 0.47f, 1f), UIFactory.TextCol);
+            UIFactory.Img(t, 1196, 150, 336, 122, new Color(0.075f, 0.120f, 0.225f, 0.96f));
+            UIFactory.Img(t, 1196, 150, 336, 4, Gold);
+            UIFactory.Label(t, 1216, 170, 300, 58, "SQUAD", 46, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 1216, 232, 300, 24, "4 PLAYERS  ·  30 IN MATCH  ·  BOTS FILL EMPTY SLOTS", 12, TextAnchor.MiddleLeft, Gold, FontStyle.Bold);
+            UIFactory.DecoButton(menuPanel, 1196, 286, 336, 46, "CHANGE MODE", 16, new Color(0.11f, 0.17f, 0.31f, 1f), new Color(0.18f, 0.27f, 0.47f, 1f), UIFactory.TextCol);
             // Squad fill row.
-            UIFactory.Img(t, 1184, 460, 360, 78, NavyCard);
-            Icon(t, 1196, 482, 34, "+", new Color(0.20f, 0.62f, 0.95f, 1f));
-            UIFactory.Label(t, 1242, 470, 200, 24, "SQUAD FILL", 16, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
-            UIFactory.Label(t, 1242, 496, 220, 20, "Fill empty slots with players", 11, TextAnchor.MiddleLeft, UIFactory.Dim);
-            UIFactory.Img(t, 1476, 482, 52, 28, Gold);
-            UIFactory.Label(t, 1476, 483, 52, 26, "ON", 14, TextAnchor.MiddleCenter, GoldDark, FontStyle.Bold);
-            UIFactory.Label(t, 1184, 556, 360, 60, "RANKED  OFF      REGION  AUTO\nCROSS-PLAY  ON      BUILD  ON", 12, TextAnchor.UpperLeft, UIFactory.Dim);
+            UIFactory.Img(t, 1196, 346, 336, 66, NavyCard);
+            UIFactory.Label(t, 1216, 356, 200, 24, "SQUAD FILL", 16, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 1216, 382, 240, 20, "Fill empty slots with players", 11, TextAnchor.MiddleLeft, UIFactory.Dim);
+            UIFactory.Img(t, 1454, 364, 58, 28, Gold);
+            UIFactory.Label(t, 1454, 365, 58, 26, "ON", 14, TextAnchor.MiddleCenter, GoldDark, FontStyle.Bold);
+            UIFactory.Label(t, 1196, 428, 336, 40, "Battle Royale  ·  Build  ·  Last one standing wins", 12, TextAnchor.UpperLeft, UIFactory.Dim);
 
-            // ---- PLAY button (the only working button on this screen) ----
-            UIFactory.Img(t, 1172, 768, 400, 112, new Color(0f, 0f, 0f, 0.45f));
-            UIFactory.BrightButton(menuPanel, 1164, 756, 400, 112, "PLAY", 68, () => GameManager.I.RequestQueue(), Gold, GoldHover, GoldDark);
-            UIFactory.Img(t, 1178, 762, 372, 3, new Color(1f, 0.95f, 0.65f, 0.55f));
-            UIFactory.Label(t, 500, 868, 600, 22, "FORTGILA  ·  VR BATTLE ROYALE  ·  MOVE WITH YOUR HANDS", 12, TextAnchor.MiddleCenter, UIFactory.Dim);
+            // ---- READY button (yellow, dark text, bottom-right like the reference). ----
+            UIFactory.Img(t, 1172, 680, 400, 112, new Color(0f, 0f, 0f, 0.45f));
+            UIFactory.BrightButton(menuPanel, 1164, 668, 400, 112, "READY", 64, () => GameManager.I.RequestQueue(), Gold, GoldHover, GoldDark);
+            UIFactory.Img(t, 1178, 674, 372, 3, new Color(1f, 0.95f, 0.65f, 0.55f));
+
+            // ---- bottom bar (reference style) ----
+            UIFactory.Img(t, 0, 852, 1600, 48, new Color(0.012f, 0.022f, 0.050f, 0.96f));
+            UIFactory.Img(t, 0, 852, 1600, 2, new Color(0.16f, 0.26f, 0.45f, 0.8f));
+            UIFactory.Label(t, 24, 862, 420, 28, "GLOBAL   ·   HOLD TO CHAT", 13, TextAnchor.MiddleLeft, UIFactory.Dim, FontStyle.Bold);
+            UIFactory.Label(t, 1080, 862, 496, 28, "INSPECT CHALLENGES   |   NEWS", 13, TextAnchor.MiddleRight, UIFactory.Dim, FontStyle.Bold);
         }
 
         static void Icon(Transform t, float x, float y, float size, string ch, Color bg)
@@ -243,12 +251,15 @@ namespace Fortgila
         {
             UIFactory.Img(t, 56, y, 360, 54, new Color(0.050f, 0.080f, 0.150f, 0.95f));
             Icon(t, 66, y + 9, 36, icon, col);
-            UIFactory.Label(t, 112, y + 5, 210, 22, title, 15, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
-            UIFactory.Label(t, 286, y + 5, 120, 22, "+1,000 XP", 12, TextAnchor.MiddleRight, Gold);
-            UIFactory.Img(t, 112, y + 33, 220, 10, new Color(0.09f, 0.13f, 0.23f, 0.95f));
-            var f = UIFactory.Img(t, 112, y + 34, 220, 8, col);
+            UIFactory.Label(t, 112, y + 5, 190, 22, title, 14, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 286, y + 5, 62, 22, "+500", 12, TextAnchor.MiddleRight, Gold, FontStyle.Bold);
+            UIFactory.Img(t, 112, y + 33, 180, 10, new Color(0.09f, 0.13f, 0.23f, 0.95f));
+            var f = UIFactory.Img(t, 112, y + 34, 180, 8, col);
             f.type = Image.Type.Filled; f.fillMethod = Image.FillMethod.Horizontal; f.fillAmount = frac;
-            UIFactory.Label(t, 338, y + 27, 70, 20, prog, 12, TextAnchor.MiddleLeft, UIFactory.TextCol);
+            UIFactory.Label(t, 238, y + 27, 56, 20, prog, 11, TextAnchor.MiddleLeft, UIFactory.Dim);
+            // Empty reward checkbox, like the reference rows.
+            UIFactory.Img(t, 372, y + 15, 24, 24, new Color(0.16f, 0.24f, 0.40f, 1f));
+            UIFactory.Img(t, 375, y + 18, 18, 18, new Color(0.04f, 0.06f, 0.12f, 1f));
         }
 
         // 3D character + glowing circular platform in front of the lobby canvas.
@@ -258,13 +269,13 @@ namespace Fortgila
         {
             lobbyStage = new GameObject("LobbyStage").transform;
             lobbyStage.SetParent(t, false);
-            lobbyStage.localPosition = new Vector3(0f, -250f, -70f);
+            lobbyStage.localPosition = new Vector3(0f, -195f, -70f);
 
-            // Character (1.24 m model mesh, scaled to about 0.5 m tall on screen),
+            // Character (1.24 m model mesh, scaled to about 0.44 m tall on screen),
             // turned to face the player.
             var cgo = new GameObject("LobbyCharacter").transform;
             cgo.SetParent(lobbyStage, false);
-            cgo.localScale = Vector3.one * 400f;
+            cgo.localScale = Vector3.one * 340f;
             cgo.localRotation = Quaternion.Euler(0f, 180f, 0f);
             lobbyChar = MonkeyModel.Create(cgo, "PlayerMonkey", new Color(0.68f, 0.58f, 0.46f), true, 1f);
             lobbyChar.idle = true;

@@ -29,6 +29,10 @@ namespace Fortgila
             move = gameObject.AddComponent<GorillaPlayer>();
             var wgo = new GameObject("WeaponHolder");
             wgo.transform.SetParent(rig.right.anchor, false);
+            // Mount the weapon in the hand bone frame (fingers +Z, back of hand +Y),
+            // not in the raw OpenXR grip frame.
+            wgo.transform.localRotation = VRRig.HandFromGrip(true);
+            wgo.transform.localPosition = Vector3.zero;
             weapons = gameObject.AddComponent<WeaponController>();
             weapons.Init(this, wgo.transform);
             move.physicsOn = false;

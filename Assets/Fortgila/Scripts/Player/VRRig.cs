@@ -43,8 +43,24 @@ namespace Fortgila
         public string xrModeText = "XR: starting";
         public TrackingOriginModeFlags originMode = TrackingOriginModeFlags.Unknown;
         public float originYOffset;
+        public bool testHands;   // automated physics test drives the hand anchors
         public Transform LeftHand => left.anchor;
         public Transform RightHand => right.anchor;
+
+        // ---- Controller (OpenXR grip pose) -> hand bone rotation mapping ----
+        // Unity XR reads deviceRotation from the OpenXR grip pose. In that pose:
+        //   +X = palm normal (into the palm for the right hand, out of it for the left)
+        //   -Z = little finger -> thumb axis
+        //   +Y = orthogonal (completes the frame)
+        // So the fingers point along grip -Y, NOT along grip +Z. The old code used
+        // the grip rotation directly as the hand rotation, which turned the virtual
+        // hands backward/rolled 90 degrees. Our hand bone has +Z = fingers,
+        // -Y = palm normal, thumb on -X (right) / +X (left). These constants map
+        // hand bone axes to grip axes exactly (fingers -> -Y, palm -> +X right /
+        // -X left, thumb -> -Z).
+        public static readonly Quaternion GripToHandR = Quaternion.LookRotation(new Vector3(0f, -1f, 0f), new Vector3(-1f, 0f, 0f));
+        public static readonly Quaternion GripToHandL = Quaternion.LookRotation(new Vector3(0f, -1f, 0f), new Vector3(1f, 0f, 0f));
+        public static Quaternion HandFromGrip(bool rightHand) { return rightHand ? GripToHandR : GripToHandL; }
 
         InputDevice ldev, rdev, hdev;
         Transform head;
@@ -95,6 +111,8 @@ namespace Fortgila
             desktop = Application.platform != RuntimePlatform.Android && !XRSettings.isDeviceActive;
             TryFloorOrigin();
             Debug.Log("[FortgilaXR] build: platform=" + Application.platform + " xrEnabled=" + XRSettings.enabled + " xrActive=" + XRSettings.isDeviceActive + " subsystems=" + xrSubsystemCount + " desktop=" + desktop + " origin=" + originMode + " offset=" + originYOffset);
+            Debug.Log("[FortgilaXR] hand map: R fingers=" + (GripToHandR * Vector3.forward).ToString("0.00") + " palm=" + (GripToHandR * Vector3.down).ToString("0.00") +
+                      " | L fingers=" + (GripToHandL * Vector3.forward).ToString("0.00") + " palm=" + (GripToHandL * Vector3.down).ToString("0.00"));
         }
 
         // Read / set the XR tracking origin. Floor mode gives true eye height above the rig
@@ -206,10 +224,10 @@ namespace Fortgila
                               " rigCamY=" + cam.transform.position.y.ToString("0.00"));
                 }
             }
-            if (desktop) TickDesktop(dt);
+            if (desktop) { if (!testHands) TickDesktop(dt); }
             else TickXR(dt);
-            UpdateVelocity(dt, left);
-            UpdateVelocity(dt, right);
+            UpdateVelocity(dt, left, false);
+            UpdateVelocity(dt, right, true);
             UpdateFingers(left, dt);
             UpdateFingers(right, dt);
             UpdateFirstPerson(dt);
@@ -388,10 +406,11 @@ namespace Fortgila
                 left.curl, right.curl, dt);
         }
 
-        void UpdateVelocity(float dt, Hand h)
+        void UpdateVelocity(float dt, Hand h, bool rightHand)
         {
             h.worldPos = h.anchor.position;
-            h.worldRot = h.anchor.rotation;
+            // Hand bone rotation = controller grip rotation * grip->hand mapping.
+            h.worldRot = h.anchor.rotation * HandFromGrip(rightHand);
             if (dt > 1e-5f)
             {
                 Vector3 raw = (h.worldPos - h.prevWorldPos) / dt;
