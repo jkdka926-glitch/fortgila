@@ -12,6 +12,8 @@ namespace Fortgila
         public RState state = RState.Ready;
         public string hint = "";
         public bool consumedGrip;
+        public bool twoHanded;
+        Vector3 slideRest;
 
         readonly Dictionary<string, WeaponModel> models = new Dictionary<string, WeaponModel>();
         WeaponModel model;
@@ -51,6 +53,8 @@ namespace Fortgila
             model.root.transform.localPosition = restPos;
             model.root.transform.localRotation = Quaternion.identity;
             model.root.SetActive(true);
+            slideRest = model.slide != null ? model.slide.localPosition : Vector3.zero;
+            twoHanded = false;
         }
 
         public void Holster()
@@ -77,7 +81,23 @@ namespace Fortgila
             // Recoil recovery.
             kick = Vector3.Lerp(kick, Vector3.zero, 1f - Mathf.Exp(-11f * dt));
             model.root.transform.localPosition = restPos + new Vector3(0f, 0f, -kick.z);
-            model.root.transform.localRotation = Quaternion.Euler(-kick.x, kick.y, 0f);
+            if (model.slide != null) model.slide.localPosition = slideRest + new Vector3(0f, 0f, -kick.z * 2.4f);
+
+            // Two-handed handling: when the left hand holds the foregrip, the
+            // weapon points from the grip toward the left hand to steady the aim.
+            var left = owner.rig.left;
+            Vector3 toLeft = left.worldPos - holder.position;
+            float ldist = toLeft.magnitude;
+            bool near = ldist > 0.14f && ldist < 0.80f;
+            twoHanded = near;
+            Quaternion wantRot = Quaternion.identity;
+            if (near)
+            {
+                Vector3 localDir = holder.InverseTransformDirection(toLeft / ldist);
+                if (localDir.z > 0.45f) wantRot = Quaternion.FromToRotation(Vector3.forward, localDir);
+            }
+            model.root.transform.localRotation = Quaternion.Slerp(model.root.transform.localRotation,
+                wantRot * Quaternion.Euler(-kick.x, kick.y, 0f), 1f - Mathf.Exp(-14f * dt));
             ReloadTick(owner, dt);
         }
 
@@ -103,8 +123,9 @@ namespace Fortgila
             nextFireAt = now + def.interval;
             owner.inv.SetMag(key, owner.inv.Mag(key) - 1);
 
-            Vector3 dir = owner.rig.AimDir(right);
-            dir = Quaternion.Euler(Random.Range(-def.spread, def.spread), Random.Range(-def.spread, def.spread), 0f) * dir;
+            Vector3 dir = model.root.transform.forward;
+            float spread = def.spread * (twoHanded ? 0.4f : 1f);
+            dir = Quaternion.Euler(Random.Range(-spread, spread), Random.Range(-spread, spread), 0f) * dir;
             Vector3 origin = model.muzzle.position;
             Vector3 end = origin + dir * def.range;
             if (Physics.Raycast(origin, dir, out RaycastHit hit, def.range, Layers.WorldMask, QueryTriggerInteraction.Ignore))

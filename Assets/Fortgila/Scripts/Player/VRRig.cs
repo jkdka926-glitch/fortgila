@@ -72,10 +72,10 @@ namespace Fortgila
             // Keep the camera at the rig origin until a real head pose arrives.
             head.localPosition = new Vector3(0f, 1.6f, 0f);
 
-            handMat = Island.MakeMat("HandMatR", new Color(0.86f, 0.84f, 0.80f), 0f, 0.35f);
-            handMatL = Island.MakeMat("HandMatL", new Color(0.82f, 0.80f, 0.76f), 0f, 0.35f);
-            left.anchor = MakeHand("Hand_L", left, handMatL);
-            right.anchor = MakeHand("Hand_R", right, handMat);
+            handMat = null;
+            handMatL = null;
+            left.anchor = MakeHand("Hand_L", left, handMatL, true);
+            right.anchor = MakeHand("Hand_R", right, handMat, false);
             left.label = "L"; right.label = "R";
 
             // Floor tracking origin.
@@ -94,27 +94,13 @@ namespace Fortgila
             Debug.Log("[FortgilaXR] build: platform=" + Application.platform + " xrEnabled=" + XRSettings.enabled + " xrActive=" + XRSettings.isDeviceActive + " subsystems=" + subsystems.Count + " desktop=" + desktop);
         }
 
-        Transform MakeHand(string name, Hand hand, Material mat)
+        Transform MakeHand(string name, Hand hand, Material mat, bool isLeft)
         {
             var anchor = new GameObject(name).transform;
             anchor.SetParent(transform, false);
-            var vis = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Object.Destroy(vis.GetComponent<Collider>());
-            vis.name = "HandVisual";
-            vis.transform.SetParent(anchor, false);
-            vis.transform.localScale = new Vector3(0.085f, 0.075f, 0.115f);
-            vis.GetComponent<MeshRenderer>().sharedMaterial = mat;
-            vis.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var cuff = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Object.Destroy(cuff.GetComponent<Collider>());
-            cuff.name = "Cuff";
-            cuff.transform.SetParent(anchor, false);
-            cuff.transform.localPosition = new Vector3(0, -0.02f, -0.075f);
-            cuff.transform.localScale = new Vector3(0.075f, 0.022f, 0.075f);
-            cuff.GetComponent<MeshRenderer>().sharedMaterial = mat;
-            cuff.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // Gorilla hand with fur forearm (replaces the old sphere primitive).
+            hand.visual = MonkeyModel.BuildHand(anchor, isLeft, isLeft ? new Color(0.92f, 0.86f, 0.78f) : new Color(0.96f, 0.88f, 0.78f)).transform;
             hand.anchor = anchor;
-            hand.visual = vis.transform;
             return anchor;
         }
 
@@ -182,6 +168,14 @@ namespace Fortgila
             }
             if (desktop) TickDesktop(dt);
             else TickXR(dt);
+            // Desktop test mode: hide the floating hands on the lobby screen (the
+            // mouse pointer clicks there). In VR the hands stay visible.
+            if (desktop && left.visual != null && right.visual != null)
+            {
+                bool menu = GameManager.I != null && GameManager.I.state == GameState.Menu;
+                if (left.visual.gameObject.activeSelf == menu) left.visual.gameObject.SetActive(!menu);
+                if (right.visual.gameObject.activeSelf == menu) right.visual.gameObject.SetActive(!menu);
+            }
             UpdateVelocity(dt, left);
             UpdateVelocity(dt, right);
         }

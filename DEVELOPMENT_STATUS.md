@@ -1,15 +1,107 @@
 # Fortgila — Development Status
 
-Last updated: 2026-12-21 (session 4)
+Last updated: 2026-12-21 (session 5)
 
 ## Overall progress
 
-**~85%** — Session 4 fixed the VR loading/tracking bug and rebuilt the look
-of the island (PBR textures, normal maps, detailed buildings, lighting).
-**Still not verified on a real Quest 3S:** the head-tracking fix, controller
-clicks, arm-swing feel, climbing, reload gesture, microphone voice and
-on-device FPS. Everything testable on this PC (Windows build, standalone E2E,
-Android build, APK manifest) passes.
+**~90%** — Session 5 added the Fortnite-style lobby (the only working button is
+the yellow PLAY button), the gorilla player model (monkey head, torso, long
+arms, no legs), rebuilt gorilla locomotion and the safe-respawn fix for the
+fall-through bug, rebuilt the weapon models and added fur/skin/gunmetal/polymer
+materials.
+**Still not verified on a real Quest 3S:** head tracking, controller clicks,
+arm-swing feel, climbing, reload gesture, microphone voice and on-device FPS.
+Everything testable on this PC (Windows build, standalone E2E including a
+fall-through respawn test, Android build) passes.
+
+## Session 5 — Lobby UI + VR battle royale overhaul
+
+### Lobby (main menu)
+- [x] Fortnite Chapter 1 style lobby in `UIManager.BuildMenu` (1600x900 canvas,
+  scaled to fill the view in VR and on desktop): dark navy background with a
+  gradient and radial lighting, top navigation bar with LOBBY (yellow,
+  selected), BATTLE PASS, CHALLENGES, LOCKER, ITEM SHOP, PROFILE, LEADERBOARDS,
+  STORE; left player panel (level 27 badge, XP bar, player name, status,
+  season card, Battle Pass tier + bar, 3 daily challenges with icons and
+  progress bars); right game mode panel (GAME MODE, big SQUAD box, mode icons,
+  CHANGE MODE, SQUAD FILL ON); big yellow PLAY button bottom-right with dark
+  text, shadow, hover scale and press animation.
+- [x] Center 3D gorilla character (`MonkeyModel`) standing on a glowing circular
+  platform (dark disc, pulsing glow disc, bright ring, faint light beam, warm
+  point light), idle sway animation, name above the model and status below it.
+- [x] PLAY calls `GameManager.RequestQueue()` and starts the match through the
+  existing matchmaking flow (queued -> MATCHMAKING screen -> match). All other
+  tabs and controls are visual placeholders (hover only, no action).
+- [x] Existing menu tools kept as small footer buttons: NAME, SERVER, SETTINGS,
+  UPDATE (GitHub), QUIT; the XR/FPS diagnostic line is still shown.
+- [x] Lobby reviewed in Windows screenshots (character face, platform, panels,
+  PLAY). Desktop test mode uses the mouse cursor to click lobby buttons; the
+  floating desktop hands are hidden in the lobby.
+- [/] VR: right-hand pointer clicks PLAY on the headset — not yet tested on hardware.
+
+### Requested overhaul checklist
+- [x] Player model redesign — `MonkeyModel.cs`: combined procedural meshes
+  (body+head, one shared arm mesh) with fur, skin, dark, eye-white and eye
+  materials; monkey face with brow ridge, muzzle, nostrils, mouth, white eyes
+  with pupils, ears, cheek and top fur tufts; rounded torso with lighter chest
+  patch; two long arms with hands, fingers and thumbs.
+- [x] Monkey proportions (1.24 m tall, arm reach 0.54 m, shoulders ±0.275 m).
+- [x] Remove legs (no leg geometry at all).
+- [x] First-person hand/arm visuals: fur hands with fingers, thumb, wrist and
+  forearm replace the old sphere; they follow the controller pose (XR) or the
+  desktop rig. Seen in the in-match screenshot. [ ] Not tested on Quest.
+- [/] Third-person player models: `RemotePlayers` now spawns a tinted
+  `MonkeyModel` per player (3 renderers each, no legs) with gentle arm swing
+  by speed; human hand positions from snapshots drive the arms. The model is
+  verified in the lobby and in first person; bots in the world were not
+  captured close-up in a screenshot.
+- [/] Gorilla locomotion rebuilt (`GorillaPlayer.cs`): ground push (fast
+  downward push = jump), wall push, GRIP climb hold (reduced gravity), momentum
+  kept in air, strong ground friction (no sliding), overlap push-out,
+  sub-stepped sphere-cast collision with wall sliding. Tested on desktop only;
+  arm feel in VR is not tested.
+- [/] Climbing (code + compile; not tested in VR).
+- [/] Jumping (code + compile; not tested in VR).
+- [x] Ground collision: `[FortgilaTest] SPAWN ... groundHit=True ... blocked=False`
+  in 4 runs; terrain and props both have MeshColliders on layer World.
+- [x] Map collision + safe respawn: `Island.SafeSpawn` keeps spawns inside the
+  island, moves water points toward land until the terrain is solid, and lifts
+  the player out of buildings/trees/rocks. `GorillaPlayer.SafeRespawnCheck`
+  puts the body back on solid ground if it goes below the terrain or outside
+  the map. E2E test: body moved 12 m under the terrain ->
+  `[Fortgila] safe respawn` -> `RESPAWN OK count=1 y=7.23 groundY=6.98`.
+- [x] Weapon models rebuilt (`WeaponCatalog.cs`): pistol, SMG, AR, shotgun and
+  sniper made from 20-40 parts — receiver, trigger group, textured grip panels,
+  curved magazines with base plates, barrels with slotted muzzle brakes, gas
+  blocks, handguards with vent slots and rails, stocks with butt pads, flip-up
+  sights, bolt handles and a full scope with glass lenses. Gunmetal, polymer,
+  wood and glass materials (`TexGen`). Seen in the in-match screenshot.
+- [/] Weapon interactions: trigger fire verified in E2E (`FIRE OK 36→35`);
+  two-handed handling added (left hand near the foregrip steadies the weapon:
+  it aims from grip to left hand and spread drops 60%); manual magazine reload
+  and bolt rack logic unchanged, still not exercised on a headset.
+- [/] Weapon animations: recoil, slide kick, muzzle flash, tracer and impact
+  effects; not reviewed in motion.
+- [/] Graphics overhaul: new PBR materials fur, skin, dark, eyeWhite, eye,
+  gunmetal, polymer (albedo + normal + metallic/smoothness, 128 px, generated
+  on device); lobby lighting/platform; lighthouse landmark; existing PBR world
+  kept. Not added: reflection probes, SSAO, bloom, LODs.
+- [/] Physics overhaul: player body only (sphere, push-out, safe respawn).
+  Loot/build pieces are static colliders; no rigidbody props.
+- [/] Map improvements: lighthouse + keeper hut on the south-east coast; towns,
+  roads, forests, towers, dock from session 4 kept.
+- [ ] Quest 3S performance testing (no headset attached).
+
+### Session 5 checks (Windows build, standalone in-app server)
+- Unity compile + Windows build: OK (0 errors).
+- Standalone E2E: `SPAWN ... groundHit=True blocked=False`; `FIRE OK 36→35`;
+  `LOOT OK`; `BUILD OK`; `EDIT OK edit=door hp=188`; `BUILD_DESTROY OK hits=4`;
+  `WEAPON_PICKUP OK ar`; `HEAL_PICKUP OK`; `USE OK`; `DROP OK`;
+  `RESPAWN OK count=1 y=7.23 groundY=6.98`; `AUTOPILOT_DONE`; no exceptions.
+- Screenshots reviewed: lobby (character on glowing platform, top tabs, player
+  panel, game mode panel, yellow PLAY), in-match (monkey hands/forearms, pistol
+  model, HUD).
+- Not tested on the Quest 3S: everything VR input / comfort / FPS related.
 
 ## Session 4 — VR loading fix + realism overhaul
 
@@ -252,9 +344,12 @@ Legend: `[ ]` not started, `[/]` in progress / partly tested, `[x]` completed an
   alongside rendering on the headset.
 - Online play with more than one human is untested (matches are one lobby; bots fill).
 - Voice chat is not active in standalone mode (single player) and is untested with microphones.
-- Bots walk in 2D on the island and do not climb; they have simple capsule avatars and
-  do not show their weapon.
-- Weapon models are blocky primitives; hands are simple shapes.
+- Bots walk in 2D on the island and do not climb; they use the gorilla avatar
+  with a default arm swing and do not show their weapon.
+- Two-handed weapon aiming, recoil and slide kick are implemented but have not
+  been reviewed in motion or tested with controllers.
+- Lobby tabs and controls other than PLAY are visual placeholders.
+- Lobby and in-match UI were reviewed in Windows screenshots only.
 - Storm wall visual not yet seen; lobby, backpack, settings and build palette screens
   not yet screenshotted; manual reload gesture not exercised.
 - In-app server ignores the shared storm phases under `-fortgilaFastStorm` only (test flag).
@@ -284,15 +379,17 @@ Legend: `[ ]` not started, `[/]` in progress / partly tested, `[x]` completed an
 
 ## Next steps
 
-1. Install the new APK (GitHub release v1.1.0 or `adb install -r`), start
-   **Fortgila** from Unknown Sources. The menu bottom line must read
-   `XR: ACTIVE  HEAD: OK  LEFT: OK  RIGHT: OK`. Point with the right controller
-   and press TRIGGER on **PLAY**: after 3 s the match starts with you standing on
-   the island. Check movement, climbing, reloading, UI clicks, frame rate.
+1. Install the new APK (GitHub release v1.2.0 or `adb install -r`), start
+   **Fortgila** from Unknown Sources. The lobby opens with the monkey character
+   in the center, player panel on the left, game mode panel on the right and
+   the yellow **PLAY** button. Point with the right controller and press TRIGGER
+   on **PLAY**: after 3 s the match starts with you standing on the island.
+   Check lobby clicks, hand tracking, arm-swing movement, climbing, jumping,
+   reloading, two-handed aiming and frame rate.
 2. If the in-app server is slow on device: reduce bot tick cost, snapshot rate or
    loot count for standalone.
 3. Test online mode from the headset against the PC server (SERVER → CHANGE →
    `ws://<PC-IP>:7777`), including voice.
-4. Screenshot/review the lobby, backpack, build palette, settings panels; polish
-   weapon/avatar models; exercise the manual reload and build rotation in AutoPilot.
+4. Next polish ideas: reflection probes, SSAO/bloom, LODs, remote weapon models,
+   backpack/build panel screenshots, manual reload and build rotation in AutoPilot.
 5. Update this document after each step.

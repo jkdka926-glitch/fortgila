@@ -17,30 +17,59 @@ namespace Fortgila
         public bool interactable = true;
         public bool selected;
         public bool hover;
+        public float hoverScale = 1.035f;
+        public Color labelNormal = Color.white, labelHover = Color.white;
+        public bool darkLabel;
         Color normal, hoverCol, selectedCol;
+        Vector2 basePos, baseSize;
+        float animScale = 1f, pressAt = -10f;
+        bool ready;
 
         public void Setup(RectTransform r, Image img, Text txt, Color n, Color h, Color s)
         {
             rect = r; bg = img; label = txt; normal = n; hoverCol = h; selectedCol = s;
+            basePos = r.anchoredPosition; baseSize = r.sizeDelta;
+            ready = true;
             Refresh();
         }
 
         public void Refresh()
         {
             if (bg == null) return;
-            bg.color = !interactable ? new Color(normal.r * 0.5f, normal.g * 0.5f, normal.b * 0.5f, 0.85f) : selected ? selectedCol : hover ? hoverCol : normal;
-            if (label != null) label.color = interactable ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+            bg.color = TargetColor();
+            if (label != null) label.color = interactable ? (darkLabel ? labelNormal : Color.white) : new Color(1f, 1f, 1f, 0.45f);
+        }
+
+        Color TargetColor()
+        {
+            if (!interactable) return new Color(normal.r * 0.5f, normal.g * 0.5f, normal.b * 0.5f, 0.85f);
+            return selected ? selectedCol : hover ? hoverCol : normal;
+        }
+
+        // Smooth hover and press animation (scale around the button center).
+        void Update()
+        {
+            if (!ready || rect == null) return;
+            float udt = Time.unscaledDeltaTime;
+            float want = hover && interactable ? hoverScale : 1f;
+            if (Time.unscaledTime - pressAt < 0.13f) want = 0.94f;
+            animScale = Mathf.Lerp(animScale, want, 1f - Mathf.Exp(-18f * udt));
+            float s = animScale;
+            Vector2 sz = baseSize * s;
+            rect.sizeDelta = sz;
+            rect.anchoredPosition = new Vector2(basePos.x + (baseSize.x - sz.x) * 0.5f, basePos.y - (baseSize.y - sz.y) * 0.5f);
+            if (bg != null) bg.color = Color.Lerp(bg.color, TargetColor(), 1f - Mathf.Exp(-14f * udt));
         }
 
         public void SetHover(bool v)
         {
             if (hover == v) return;
             hover = v;
-            Refresh();
-            if (v) AudioBank.Play2D("ui", 0.22f, 1.5f);
+            if (hover) AudioBank.Play2D("ui", 0.22f, 1.5f);
+            if (darkLabel && label != null) label.color = interactable ? (hover ? labelHover : labelNormal) : new Color(0f, 0f, 0f, 0.4f);
         }
 
-        public void SetSelected(bool v) { selected = v; Refresh(); }
+        public void SetSelected(bool v) { selected = v; if (darkLabel && label != null) label.color = interactable ? (hover ? labelHover : labelNormal) : new Color(0f, 0f, 0f, 0.4f); }
 
         public void SetInteractable(bool v) { interactable = v; Refresh(); }
 
@@ -49,6 +78,7 @@ namespace Fortgila
         public void Click()
         {
             if (!interactable) return;
+            pressAt = Time.unscaledTime;
             AudioBank.Play2D("ui", 0.5f);
             onClick?.Invoke();
         }
@@ -72,6 +102,8 @@ namespace Fortgila
     {
         public static Font font;
         public static Sprite whiteSprite;
+        public static Sprite gradientSprite;
+        public static Sprite radialSprite;
         public static readonly Color PanelBg = new Color(0.055f, 0.07f, 0.10f, 0.93f);
         public static readonly Color RowBg = new Color(0.13f, 0.16f, 0.22f, 0.95f);
         public static readonly Color Accent = new Color(0.16f, 0.62f, 0.86f, 1f);
@@ -90,6 +122,52 @@ namespace Fortgila
                 tex.Apply();
                 whiteSprite = Sprite.Create(tex, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f), 100f);
             }
+            if (gradientSprite == null)
+            {
+                // Vertical alpha ramp: opaque at the top, transparent at the bottom.
+                var tex = new Texture2D(2, 64, TextureFormat.RGBA32, false);
+                for (int y = 0; y < 64; y++)
+                {
+                    float a = Mathf.SmoothStep(0f, 1f, y / 63f);
+                    for (int x = 0; x < 2; x++) tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+                tex.Apply();
+                gradientSprite = Sprite.Create(tex, new Rect(0, 0, 2, 64), new Vector2(0.5f, 0.5f), 100f);
+            }
+            if (radialSprite == null)
+            {
+                // Soft round glow (alpha falls off toward the edge).
+                const int n = 64;
+                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                        float d = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, d * d));
+                    }
+                tex.Apply();
+                radialSprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            }
+        }
+
+        public static Image ImgSprite(Transform parent, float x, float y, float w, float h, Color color, Sprite sprite)
+        {
+            var img = Img(parent, x, y, w, h, color);
+            img.sprite = sprite;
+            return img;
+        }
+
+        public static Image ImgFill(Transform parent, Color color, Sprite sprite)
+        {
+            EnsureAssets();
+            var img = Img(parent, 0, 0, 10, 10, color);
+            img.sprite = sprite;
+            var rt = img.rectTransform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            return img;
         }
 
         public static VRPanel Panel(string name, Transform parent, float w, float h, Color bg, float scale = 0.00135f, bool interactive = true)
@@ -166,6 +244,37 @@ namespace Fortgila
 
         public static VRButton Button(VRPanel panel, float x, float y, float w, float h, string text, int fontSize, Action onClick, Color? normal = null, Color? hover = null, Color? selected = null)
         {
+            var btn = MakeButton(panel, x, y, w, h, text, fontSize, onClick, normal ?? RowBg, hover ?? AccentHover, selected ?? AccentSel, TextCol);
+            panel.AddButton(btn);
+            return btn;
+        }
+
+        // Button with a dark label on a bright background (yellow PLAY button etc.).
+        public static VRButton BrightButton(VRPanel panel, float x, float y, float w, float h, string text, int fontSize, Action onClick, Color normal, Color hover, Color labelCol)
+        {
+            var btn = MakeButton(panel, x, y, w, h, text, fontSize, onClick, normal, hover, normal, labelCol);
+            btn.darkLabel = true;
+            btn.labelNormal = labelCol;
+            btn.labelHover = labelCol;
+            btn.hoverScale = 1.05f;
+            btn.Refresh();
+            panel.AddButton(btn);
+            return btn;
+        }
+
+        // Button that is only decoration (hover highlight, no click action).
+        public static VRButton DecoButton(VRPanel panel, float x, float y, float w, float h, string text, int fontSize, Color normal, Color hover, Color labelCol, bool darkLabel = false)
+        {
+            var btn = MakeButton(panel, x, y, w, h, text, fontSize, null, normal, hover, normal, labelCol);
+            btn.darkLabel = darkLabel;
+            btn.interactable = true;
+            btn.Refresh();
+            panel.AddButton(btn);
+            return btn;
+        }
+
+        static VRButton MakeButton(VRPanel panel, float x, float y, float w, float h, string text, int fontSize, Action onClick, Color normal, Color hover, Color sel, Color textCol)
+        {
             EnsureAssets();
             var go = new GameObject("Btn_" + text, typeof(RectTransform));
             go.transform.SetParent(panel.transform, false);
@@ -173,17 +282,18 @@ namespace Fortgila
             Anchor(rt, x, y, w, h);
             var img = go.AddComponent<Image>();
             img.sprite = whiteSprite;
-            img.color = normal ?? RowBg;
+            img.color = normal;
             img.raycastTarget = false;
-            var txt = Label(go.transform, 0, 0, w, h, text, fontSize, TextAnchor.MiddleCenter, TextCol, FontStyle.Bold);
+            var txt = Label(go.transform, 0, 0, w, h, text, fontSize, TextAnchor.MiddleCenter, textCol, FontStyle.Bold);
             txt.rectTransform.anchorMin = Vector2.zero;
             txt.rectTransform.anchorMax = Vector2.one;
             txt.rectTransform.offsetMin = Vector2.zero;
             txt.rectTransform.offsetMax = Vector2.zero;
             var btn = go.AddComponent<VRButton>();
             btn.onClick = onClick;
-            btn.Setup(rt, img, txt, normal ?? RowBg, hover ?? AccentHover, selected ?? AccentSel);
-            panel.AddButton(btn);
+            btn.labelNormal = textCol;
+            btn.labelHover = textCol;
+            btn.Setup(rt, img, txt, normal, hover, sel);
             return btn;
         }
     }

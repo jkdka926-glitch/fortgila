@@ -21,6 +21,8 @@ namespace Fortgila
         int healBefore, useBefore, dropBefore, dropN, matsBefore, lootCountBefore;
         Vector3 moveTarget;
         bool moving;
+        int respawnBefore;
+        float respawnGroundY;
 
         void Start() { Debug.Log("[FortgilaScript] autopilot armed"); }
 
@@ -227,6 +229,22 @@ namespace Fortgila
                             bool ok = inv.mats[idx] == matsBefore - dropN && LootCount() > lootCountBefore;
                             Debug.Log("[FortgilaScript] DROP " + (ok ? "OK" : "FAIL") + " kind=" + mat + " n=" + dropN + " mats=" + inv.mats[0] + "/" + inv.mats[1] + "/" + inv.mats[2] + " lootCount=" + lootCountBefore + "->" + LootCount());
                         }
+                        // Fall-through test: move the body 12 m below the terrain. The safe
+                        // respawn must put the player back on solid ground.
+                        respawnBefore = p.move.respawnCount;
+                        Vector3 below = gm.rig.transform.position;
+                        respawnGroundY = Island.HeightAt(below.x, below.z);
+                        gm.rig.transform.position = new Vector3(below.x, below.y - 12f, below.z);
+                        Next();
+                    }
+                    break;
+
+                case 15:
+                    if (t > 0.8f)
+                    {
+                        Vector3 pos = gm.rig.transform.position;
+                        bool ok = p.move.respawnCount > respawnBefore && pos.y > respawnGroundY - 1f;
+                        Debug.Log("[FortgilaScript] RESPAWN " + (ok ? "OK" : "FAIL") + " count=" + p.move.respawnCount + " y=" + pos.y.ToString("0.00") + " groundY=" + respawnGroundY.ToString("0.00") + " grounded=" + p.move.grounded);
                         Debug.Log("[FortgilaScript] AUTOPILOT_DONE");
                         done = true;
                         Next();

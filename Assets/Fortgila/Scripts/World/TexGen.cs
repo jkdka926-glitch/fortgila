@@ -286,6 +286,66 @@ namespace Fortgila
                     sm = 0.68f;
                     break;
                 }
+                case "fur":
+                {
+                    float strand = PNoise(u * 72f, v * 12f + Fbm(u, v, 4, 2, 301) * 2.6f, 72, 307) * 0.6f
+                                 + PNoise(u * 34f + 0.5f, v * 8f, 34, 311) * 0.4f;
+                    float n = Fbm(u, v, 5, 3, 313);
+                    c = Color.Lerp(new Color(0.16f, 0.10f, 0.065f), new Color(0.60f, 0.44f, 0.27f), Clamp01(strand * 0.7f + n * 0.4f));
+                    h = strand;
+                    sm = 0.14f + strand * 0.12f;
+                    break;
+                }
+                case "skin":
+                {
+                    float n = Fbm(u, v, 6, 4, 317);
+                    float pores = Hash((int)(u * S), (int)(v * S), 319);
+                    c = Color.Lerp(new Color(0.20f, 0.155f, 0.13f), new Color(0.36f, 0.28f, 0.23f), Clamp01(n * 0.7f + pores * 0.3f));
+                    h = n * 0.5f + pores * 0.3f;
+                    sm = 0.22f + n * 0.14f;
+                    break;
+                }
+                case "gunmetal":
+                {
+                    float brush = PNoise(u * 6f, v * 64f, 64, 331) * 0.6f + PNoise(u * 12f, v * 32f, 32, 337) * 0.4f;
+                    float n = Fbm(u, v, 5, 3, 339);
+                    float wear = Mathf.SmoothStep(0.70f, 0.90f, Fbm(u, v, 4, 3, 347));
+                    c = Color.Lerp(new Color(0.055f, 0.06f, 0.065f), new Color(0.24f, 0.25f, 0.27f), Clamp01(brush * 0.5f + n * 0.5f));
+                    c = Color.Lerp(c, new Color(0.46f, 0.47f, 0.49f), wear * 0.55f);
+                    h = brush * 0.6f + n * 0.4f;
+                    sm = Mathf.Lerp(0.58f + brush * 0.2f, 0.80f, wear);
+                    me = Mathf.Lerp(0.92f, 0.78f, wear);
+                    break;
+                }
+                case "polymer":
+                {
+                    float stipple = Hash((int)(u * S), (int)(v * S), 353);
+                    float n = Fbm(u, v, 6, 3, 359);
+                    c = Color.Lerp(new Color(0.035f, 0.036f, 0.04f), new Color(0.105f, 0.105f, 0.115f), Clamp01(n * 0.6f + stipple * 0.5f));
+                    h = stipple * 0.6f + n * 0.4f;
+                    sm = 0.24f + stipple * 0.12f;
+                    break;
+                }
+                case "dark":
+                {
+                    float n = Fbm(u, v, 6, 3, 361);
+                    c = Color.Lerp(new Color(0.02f, 0.018f, 0.016f), new Color(0.07f, 0.055f, 0.045f), n);
+                    h = n * 0.3f; sm = 0.24f;
+                    break;
+                }
+                case "eyeWhite":
+                {
+                    float n = Fbm(u, v, 6, 2, 367);
+                    c = Color.Lerp(new Color(0.82f, 0.78f, 0.68f), new Color(0.96f, 0.94f, 0.88f), n);
+                    h = 0.5f; sm = 0.62f;
+                    break;
+                }
+                case "eye":
+                {
+                    c = new Color(0.015f, 0.012f, 0.01f, 1f);
+                    h = 0.5f; sm = 0.9f;
+                    break;
+                }
                 default:
                     c = Color.gray; h = 0.5f; sm = 0.2f; break;
             }

@@ -24,6 +24,14 @@ namespace Fortgila
         // Menu texts
         Text statusText, nameText, urlText, diagText;
         float fpsSmoothed = 72f;
+        // Lobby (Fortnite-style main menu)
+        Text lobbyName, lobbyStatus;
+        Image xpFill, bpFill;
+        MonkeyModel lobbyChar;
+        Transform lobbyStage;
+        Material lobbyGlowMat, lobbyBeamMat, lobbyPlatformMat;
+        Light lobbyLight;
+        float lobbyGlowPulse;
         // Lobby
         Text lobbyInfo, lobbyCount, lobbyTimer;
         // Settings
@@ -90,33 +98,257 @@ namespace Fortgila
 
         // ------------------------------------------------------------ builders
 
+        // Fortnite Chapter 1 style lobby, 1600x900 canvas (1.6 m x 0.9 m in VR).
+        // Top navigation bar, left player panel, center 3D gorilla on a glowing
+        // platform, right game-mode panel and the big yellow PLAY button.
+        // Only PLAY works; every other tab / control is a visual placeholder.
+        static readonly Color Navy = new Color(0.020f, 0.035f, 0.080f, 0.985f);
+        static readonly Color NavyCard = new Color(0.055f, 0.085f, 0.165f, 0.95f);
+        static readonly Color CardLine = new Color(0.11f, 0.16f, 0.28f, 0.95f);
+        static readonly Color Gold = new Color(0.99f, 0.79f, 0.10f, 1f);
+        static readonly Color GoldHover = new Color(1.00f, 0.89f, 0.34f, 1f);
+        static readonly Color GoldDark = new Color(0.070f, 0.085f, 0.140f, 1f);
+        static readonly Color Cyan = new Color(0.25f, 0.78f, 1.00f, 1f);
+        static readonly Color Green = new Color(0.36f, 0.92f, 0.53f, 1f);
+
         void BuildMenu()
         {
-            menuPanel = UIFactory.Panel("MainMenu", uiRoot, 760, 900, UIFactory.PanelBg);
+            menuPanel = UIFactory.Panel("MainMenu", uiRoot, 1600, 900, Navy, 0.00112f);
             var t = menuPanel.transform;
-            UIFactory.Img(t, 40, 26, 680, 6, UIFactory.Accent);
-            UIFactory.Label(t, 40, 40, 680, 70, "FORTGILA", 60, TextAnchor.MiddleCenter, UIFactory.TextCol, FontStyle.Bold);
-            UIFactory.Label(t, 40, 112, 680, 28, "VR BATTLE ROYALE  ·  30 PLAYERS  ·  ONE ISLAND", 18, TextAnchor.MiddleCenter, UIFactory.Dim);
-            statusText = UIFactory.Label(t, 40, 152, 680, 32, "Connecting...", 21, TextAnchor.MiddleCenter, UIFactory.Accent);
+            UIFactory.ImgFill(t, new Color(0.035f, 0.065f, 0.140f, 0.95f), UIFactory.gradientSprite);
 
-            nameText = UIFactory.Label(t, 40, 204, 430, 46, "PLAYER  Player", 21, TextAnchor.MiddleLeft, UIFactory.TextCol);
-            UIFactory.Button(menuPanel, 500, 204, 220, 46, "CHANGE", 18, () => OpenKeyboard(1, GameManager.I.PlayerName), UIFactory.RowBg, UIFactory.Accent);
-            urlText = UIFactory.Label(t, 40, 258, 450, 46, "SERVER  ws://127.0.0.1:7777", 16, TextAnchor.MiddleLeft, UIFactory.TextCol);
-            UIFactory.Button(menuPanel, 500, 258, 220, 46, "CHANGE", 18, () => OpenKeyboard(2, GameManager.I.ServerUrl), UIFactory.RowBg, UIFactory.Accent);
+            // ---- top navigation bar ----
+            UIFactory.Img(t, 0, 0, 1600, 74, new Color(0.015f, 0.028f, 0.065f, 0.96f));
+            UIFactory.Img(t, 0, 72, 1600, 2, new Color(0.99f, 0.79f, 0.10f, 0.75f));
+            UIFactory.Label(t, 24, 10, 170, 54, "FORTGILA", 30, TextAnchor.MiddleLeft, Gold, FontStyle.Bold);
+            string[] tabs = { "LOBBY", "BATTLE PASS", "CHALLENGES", "LOCKER", "ITEM SHOP", "PROFILE", "LEADERBOARDS", "STORE" };
+            float[] tabW = { 104f, 148f, 148f, 104f, 140f, 118f, 170f, 96f };
+            float tx = 200f;
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                if (i == 0)
+                    UIFactory.DecoButton(menuPanel, tx, 14, tabW[i], 46, tabs[i], 18, Gold, GoldHover, GoldDark, true);
+                else
+                    UIFactory.DecoButton(menuPanel, tx, 14, tabW[i], 46, tabs[i], 16, new Color(0.075f, 0.105f, 0.185f, 0.95f), new Color(0.14f, 0.205f, 0.345f, 1f), new Color(0.80f, 0.85f, 0.93f, 1f));
+                tx += tabW[i] + 6f;
+            }
+            UIFactory.Label(t, 1180, 20, 396, 34, "SEASON 4  ·  CHAPTER 1", 15, TextAnchor.MiddleRight, new Color(0.85f, 0.74f, 0.42f, 1f), FontStyle.Bold);
 
-            UIFactory.Button(menuPanel, 40, 336, 680, 88, "PLAY", 38, () => GameManager.I.RequestQueue(), UIFactory.Accent, UIFactory.AccentHover);
-            UIFactory.Button(menuPanel, 40, 438, 680, 56, "SETTINGS", 24, () => ShowSettings(true));
-            UIFactory.Button(menuPanel, 40, 502, 680, 50, "UPDATE  ·  GITHUB", 20, () => GameManager.I.OpenUpdatePage(), UIFactory.RowBg, UIFactory.Accent);
-            UIFactory.Button(menuPanel, 40, 560, 680, 46, "QUIT", 20, () => GameManager.I.QuitGame());
-            UIFactory.Label(t, 40, 618, 680, 230,
-                "MOVE   swing and push your hands on the ground, walls and trees\n" +
-                "CLIMB   grab surfaces and pull yourself up with your hands\n" +
-                "FIRE   right TRIGGER      RELOAD   left hand on magazine + GRIP\n" +
-                "BUILD   left Y button      BACKPACK   left X button\n" +
-                "GRAB LOOT   GRIP near a glowing beacon\n" +
-                "TALK   hold left TRIGGER (push to talk)",
-                17, TextAnchor.UpperLeft, UIFactory.Dim);
-            diagText = UIFactory.Label(t, 40, 856, 680, 30, "XR: ...", 15, TextAnchor.MiddleCenter, UIFactory.Dim);
+            // ---- left: player information ----
+            UIFactory.Img(t, 36, 96, 400, 684, new Color(0.035f, 0.060f, 0.125f, 0.92f));
+            UIFactory.Img(t, 36, 96, 4, 684, Gold);
+            Icon(t, 56, 108, 24, "P", new Color(0.16f, 0.48f, 0.78f, 1f));
+            UIFactory.Label(t, 88, 106, 300, 28, "PLAYER PROFILE", 16, TextAnchor.MiddleLeft, UIFactory.Dim, FontStyle.Bold);
+            // Level badge.
+            UIFactory.Img(t, 56, 142, 88, 72, Gold);
+            UIFactory.Label(t, 56, 146, 88, 20, "LEVEL", 12, TextAnchor.MiddleCenter, GoldDark, FontStyle.Bold);
+            UIFactory.Label(t, 56, 160, 88, 48, "27", 36, TextAnchor.MiddleCenter, GoldDark, FontStyle.Bold);
+            nameText = UIFactory.Label(t, 160, 144, 260, 36, "Player", 26, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 160, 180, 260, 22, "ONLINE  ·  READY", 14, TextAnchor.MiddleLeft, Green, FontStyle.Bold);
+            // XP progress.
+            UIFactory.Label(t, 56, 226, 190, 20, "XP PROGRESS", 13, TextAnchor.MiddleLeft, UIFactory.Dim, FontStyle.Bold);
+            UIFactory.Label(t, 240, 226, 176, 20, "12,480 / 20,000", 13, TextAnchor.MiddleRight, UIFactory.TextCol);
+            UIFactory.Img(t, 56, 250, 360, 12, new Color(0.09f, 0.13f, 0.23f, 0.95f));
+            xpFill = UIFactory.Img(t, 56, 251, 360, 10, Gold);
+            xpFill.type = Image.Type.Filled; xpFill.fillMethod = Image.FillMethod.Horizontal; xpFill.fillAmount = 0.624f;
+            // Season card.
+            UIFactory.Img(t, 56, 280, 360, 68, NavyCard);
+            UIFactory.Img(t, 56, 280, 4, 68, Cyan);
+            Icon(t, 70, 296, 34, "S", new Color(0.20f, 0.62f, 0.95f, 1f));
+            UIFactory.Label(t, 114, 288, 290, 24, "CHAPTER 1  ·  SEASON 4", 17, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 114, 314, 290, 22, "OPERATION WILD ISLAND  ·  14 DAYS LEFT", 12, TextAnchor.MiddleLeft, UIFactory.Dim);
+            // Battle pass.
+            Icon(t, 56, 364, 24, "B", Gold);
+            UIFactory.Label(t, 88, 362, 180, 28, "BATTLE PASS", 15, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 240, 362, 176, 28, "TIER 12 / 100", 14, TextAnchor.MiddleRight, Gold, FontStyle.Bold);
+            UIFactory.Img(t, 56, 396, 360, 12, new Color(0.09f, 0.13f, 0.23f, 0.95f));
+            bpFill = UIFactory.Img(t, 56, 397, 360, 10, Cyan);
+            bpFill.type = Image.Type.Filled; bpFill.fillMethod = Image.FillMethod.Horizontal; bpFill.fillAmount = 0.12f;
+            UIFactory.Label(t, 56, 414, 360, 18, "2,450 / 9,000 XP TO THE NEXT TIER", 11, TextAnchor.MiddleLeft, UIFactory.Dim);
+            // Daily challenges.
+            Icon(t, 56, 448, 24, "D", Cyan);
+            UIFactory.Label(t, 88, 446, 220, 28, "DAILY CHALLENGES", 15, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 290, 446, 126, 28, "RESETS IN 14H", 11, TextAnchor.MiddleRight, UIFactory.Dim);
+            Challenge(t, 480, "M", new Color(0.92f, 0.65f, 0.15f), "Play 3 matches", 0.33f, "1 / 3");
+            Challenge(t, 540, "E", new Color(0.90f, 0.35f, 0.32f), "Get 2 eliminations", 1f, "2 / 2");
+            Challenge(t, 600, "H", new Color(0.30f, 0.75f, 0.45f), "Harvest 150 materials", 0.63f, "95 / 150");
+            // Connection status, server, footer buttons (existing menu features kept).
+            statusText = UIFactory.Label(t, 56, 664, 360, 22, "Connecting...", 14, TextAnchor.MiddleLeft, Cyan, FontStyle.Bold);
+            urlText = UIFactory.Label(t, 56, 688, 360, 18, "SERVER  ws://127.0.0.1:7777", 11, TextAnchor.MiddleLeft, UIFactory.Dim);
+            string[] fLabels = { "NAME", "SERVER", "SETTINGS", "UPDATE", "QUIT" };
+            System.Action[] fActions =
+            {
+                () => OpenKeyboard(1, GameManager.I.PlayerName),
+                () => OpenKeyboard(2, GameManager.I.ServerUrl),
+                () => ShowSettings(true),
+                () => GameManager.I.OpenUpdatePage(),
+                () => GameManager.I.QuitGame(),
+            };
+            for (int i = 0; i < fLabels.Length; i++)
+                UIFactory.Button(menuPanel, 56 + i * 73, 714, 68, 42, fLabels[i], 12, fActions[i], CardLine, new Color(0.20f, 0.30f, 0.50f, 1f), UIFactory.AccentSel);
+            diagText = UIFactory.Label(t, 56, 760, 360, 18, "XR: ...", 10, TextAnchor.MiddleLeft, UIFactory.Dim);
+
+            // ---- center: character display ----
+            UIFactory.ImgSprite(t, 420, 120, 760, 660, new Color(0.15f, 0.42f, 0.88f, 0.42f), UIFactory.radialSprite);
+            UIFactory.ImgSprite(t, 430, 470, 740, 330, new Color(0.10f, 0.30f, 0.72f, 0.30f), UIFactory.radialSprite);
+            UIFactory.Label(t, 470, 92, 660, 20, "YOUR CHARACTER", 12, TextAnchor.MiddleCenter, UIFactory.Dim, FontStyle.Bold);
+            lobbyName = UIFactory.Label(t, 470, 114, 660, 42, "PLAYER", 30, TextAnchor.MiddleCenter, UIFactory.TextCol, FontStyle.Bold);
+            lobbyStatus = UIFactory.Label(t, 470, 152, 660, 24, "READY  ·  SELECTED MODE: SQUAD", 15, TextAnchor.MiddleCenter, Gold, FontStyle.Bold);
+            BuildLobbyStage(t);
+
+            // ---- right: game mode panel ----
+            UIFactory.Img(t, 1164, 96, 400, 636, new Color(0.035f, 0.060f, 0.125f, 0.92f));
+            Icon(t, 1184, 110, 24, "G", new Color(0.16f, 0.48f, 0.78f, 1f));
+            UIFactory.Label(t, 1216, 108, 300, 28, "GAME MODE", 16, TextAnchor.MiddleLeft, UIFactory.Dim, FontStyle.Bold);
+            // Large SQUAD selection box.
+            UIFactory.Img(t, 1184, 150, 360, 158, new Color(0.075f, 0.120f, 0.225f, 0.96f));
+            UIFactory.Img(t, 1184, 150, 360, 4, Gold);
+            UIFactory.Img(t, 1204, 180, 72, 72, Gold);
+            UIFactory.Label(t, 1204, 180, 72, 72, "SQ", 24, TextAnchor.MiddleCenter, GoldDark, FontStyle.Bold);
+            UIFactory.Label(t, 1292, 176, 240, 54, "SQUAD", 42, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 1292, 230, 240, 22, "4 PLAYERS  ·  30 IN MATCH", 12, TextAnchor.MiddleLeft, Gold, FontStyle.Bold);
+            UIFactory.Label(t, 1204, 270, 320, 22, "Battle Royale  ·  Build  ·  Last one standing wins", 12, TextAnchor.MiddleLeft, UIFactory.Dim);
+            // Small game mode icons (visual only).
+            string[] modes = { "SOLO", "DUO", "SQUAD", "50v50" };
+            for (int i = 0; i < modes.Length; i++)
+            {
+                float mx = 1184 + i * 90;
+                if (i == 2) UIFactory.DecoButton(menuPanel, mx, 322, 80, 62, modes[i], 14, Gold, GoldHover, GoldDark, true);
+                else UIFactory.DecoButton(menuPanel, mx, 322, 80, 62, modes[i], 14, CardLine, new Color(0.17f, 0.26f, 0.44f, 1f), new Color(0.82f, 0.87f, 0.95f, 1f));
+            }
+            UIFactory.DecoButton(menuPanel, 1184, 398, 360, 48, "CHANGE MODE", 17, new Color(0.11f, 0.17f, 0.31f, 1f), new Color(0.18f, 0.27f, 0.47f, 1f), UIFactory.TextCol);
+            // Squad fill row.
+            UIFactory.Img(t, 1184, 460, 360, 78, NavyCard);
+            Icon(t, 1196, 482, 34, "+", new Color(0.20f, 0.62f, 0.95f, 1f));
+            UIFactory.Label(t, 1242, 470, 200, 24, "SQUAD FILL", 16, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 1242, 496, 220, 20, "Fill empty slots with players", 11, TextAnchor.MiddleLeft, UIFactory.Dim);
+            UIFactory.Img(t, 1476, 482, 52, 28, Gold);
+            UIFactory.Label(t, 1476, 483, 52, 26, "ON", 14, TextAnchor.MiddleCenter, GoldDark, FontStyle.Bold);
+            UIFactory.Label(t, 1184, 556, 360, 60, "RANKED  OFF      REGION  AUTO\nCROSS-PLAY  ON      BUILD  ON", 12, TextAnchor.UpperLeft, UIFactory.Dim);
+
+            // ---- PLAY button (the only working button on this screen) ----
+            UIFactory.Img(t, 1172, 768, 400, 112, new Color(0f, 0f, 0f, 0.45f));
+            UIFactory.BrightButton(menuPanel, 1164, 756, 400, 112, "PLAY", 68, () => GameManager.I.RequestQueue(), Gold, GoldHover, GoldDark);
+            UIFactory.Img(t, 1178, 762, 372, 3, new Color(1f, 0.95f, 0.65f, 0.55f));
+            UIFactory.Label(t, 500, 868, 600, 22, "FORTGILA  ·  VR BATTLE ROYALE  ·  MOVE WITH YOUR HANDS", 12, TextAnchor.MiddleCenter, UIFactory.Dim);
+        }
+
+        static void Icon(Transform t, float x, float y, float size, string ch, Color bg)
+        {
+            UIFactory.Img(t, x, y, size, size, bg);
+            UIFactory.Label(t, x, y, size, size, ch, Mathf.RoundToInt(size * 0.58f), TextAnchor.MiddleCenter, new Color(0.04f, 0.06f, 0.12f, 1f), FontStyle.Bold);
+        }
+
+        static void Challenge(Transform t, float y, string icon, Color col, string title, float frac, string prog)
+        {
+            UIFactory.Img(t, 56, y, 360, 54, new Color(0.050f, 0.080f, 0.150f, 0.95f));
+            Icon(t, 66, y + 9, 36, icon, col);
+            UIFactory.Label(t, 112, y + 5, 210, 22, title, 15, TextAnchor.MiddleLeft, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 286, y + 5, 120, 22, "+1,000 XP", 12, TextAnchor.MiddleRight, Gold);
+            UIFactory.Img(t, 112, y + 33, 220, 10, new Color(0.09f, 0.13f, 0.23f, 0.95f));
+            var f = UIFactory.Img(t, 112, y + 34, 220, 8, col);
+            f.type = Image.Type.Filled; f.fillMethod = Image.FillMethod.Horizontal; f.fillAmount = frac;
+            UIFactory.Label(t, 338, y + 27, 70, 20, prog, 12, TextAnchor.MiddleLeft, UIFactory.TextCol);
+        }
+
+        // 3D character + glowing circular platform in front of the lobby canvas.
+        // Canvas units: 1 unit = 1 mm in VR; the panel transform scale (0.001)
+        // turns the 1000x-scaled stage meshes back into real metres.
+        void BuildLobbyStage(Transform t)
+        {
+            lobbyStage = new GameObject("LobbyStage").transform;
+            lobbyStage.SetParent(t, false);
+            lobbyStage.localPosition = new Vector3(0f, -250f, -70f);
+
+            // Character (1.24 m model mesh, scaled to about 0.5 m tall on screen),
+            // turned to face the player.
+            var cgo = new GameObject("LobbyCharacter").transform;
+            cgo.SetParent(lobbyStage, false);
+            cgo.localScale = Vector3.one * 400f;
+            cgo.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            lobbyChar = MonkeyModel.Create(cgo, "PlayerMonkey", new Color(0.68f, 0.58f, 0.46f), true, 1f);
+            lobbyChar.idle = true;
+            cgo.localPosition = new Vector3(0f, 18f, 10f);
+
+            // Platform: outer glow disc, dark disc, bright ring and a faint light beam.
+            lobbyGlowMat = Island.MakeUnlit("LobbyGlowMat", new Color(0.25f, 0.70f, 1.0f), true, 0.40f);
+            lobbyPlatformMat = Island.MakeUnlit("LobbyPlatformMat", new Color(0.045f, 0.075f, 0.16f), false, 1f);
+            lobbyBeamMat = Island.MakeUnlit("LobbyBeamMat", new Color(0.30f, 0.68f, 1.0f), true, 0.075f);
+            var glow = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(glow.GetComponent<Collider>());
+            glow.name = "PlatformGlow";
+            glow.transform.SetParent(lobbyStage, false);
+            glow.transform.localPosition = new Vector3(0f, 2f, 0f);
+            glow.transform.localScale = new Vector3(470f, 8f, 470f);
+            var gr = glow.GetComponent<MeshRenderer>();
+            gr.sharedMaterial = lobbyGlowMat; gr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(disc.GetComponent<Collider>());
+            disc.name = "PlatformDisc";
+            disc.transform.SetParent(lobbyStage, false);
+            disc.transform.localPosition = new Vector3(0f, 10f, 0f);
+            disc.transform.localScale = new Vector3(410f, 10f, 410f);
+            var dr = disc.GetComponent<MeshRenderer>();
+            dr.sharedMaterial = lobbyPlatformMat; dr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var ring = new GameObject("PlatformRing");
+            ring.transform.SetParent(lobbyStage, false);
+            ring.transform.localPosition = new Vector3(0f, 16f, 0f);
+            ring.transform.localScale = Vector3.one * 1000f;
+            ring.AddComponent<MeshFilter>().sharedMesh = RingMesh(0.186f, 0.222f, 48);
+            var rr = ring.AddComponent<MeshRenderer>();
+            rr.sharedMaterial = Island.MakeUnlit("LobbyRingMat", new Color(1.0f, 0.86f, 0.30f), true, 0.95f);
+            rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var beam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(beam.GetComponent<Collider>());
+            beam.name = "PlatformBeam";
+            beam.transform.SetParent(lobbyStage, false);
+            beam.transform.localPosition = new Vector3(0f, 260f, 0f);
+            beam.transform.localScale = new Vector3(350f, 250f, 350f);
+            var br = beam.GetComponent<MeshRenderer>();
+            br.sharedMaterial = lobbyBeamMat; br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            // Warm key light for the character only (parented to the panel, off in matches).
+            var lgo = new GameObject("LobbyLight");
+            lgo.transform.SetParent(lobbyStage, false);
+            lgo.transform.localPosition = new Vector3(120f, 260f, -160f);
+            lobbyLight = lgo.AddComponent<Light>();
+            lobbyLight.type = LightType.Point;
+            lobbyLight.range = 2.2f;
+            lobbyLight.intensity = 1.1f;
+            lobbyLight.color = new Color(1.0f, 0.93f, 0.80f);
+            lobbyLight.shadows = LightShadows.None;
+        }
+
+        static Mesh RingMesh(float inner, float outer, int segs)
+        {
+            var v = new List<Vector3>();
+            var tri = new List<int>();
+            for (int i = 0; i <= segs; i++)
+            {
+                float a = i / (float)segs * Mathf.PI * 2f;
+                float cx = Mathf.Cos(a), cz = Mathf.Sin(a);
+                v.Add(new Vector3(cx * inner, 0f, cz * inner));
+                v.Add(new Vector3(cx * outer, 0f, cz * outer));
+            }
+            for (int i = 0; i < segs; i++)
+            {
+                int a0 = i * 2, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
+                tri.Add(a0); tri.Add(b0); tri.Add(b1);
+                tri.Add(a0); tri.Add(b1); tri.Add(a1);
+            }
+            var mesh = new Mesh { name = "LobbyRing" };
+            mesh.SetVertices(v);
+            mesh.SetTriangles(tri, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        void AnimateLobby()
+        {
+            lobbyGlowPulse += Time.unscaledDeltaTime;
+            float p = 0.5f + 0.5f * Mathf.Sin(lobbyGlowPulse * 2.1f);
+            if (lobbyGlowMat != null) lobbyGlowMat.SetColor("_BaseColor", new Color(0.25f, 0.70f, 1.0f, 0.30f + p * 0.22f));
+            if (lobbyLight != null) lobbyLight.intensity = 1.05f + p * 0.25f;
         }
 
         void BuildLobby()
@@ -311,7 +543,11 @@ namespace Fortgila
         public void ShowMenu()
         {
             HideAllPanels();
-            ShowPanel(menuPanel);
+            menuPanel.transform.SetParent(uiRoot, false);
+            menuPanel.transform.localPosition = new Vector3(0f, 1.50f, 0.90f);
+            menuPanel.transform.localRotation = Quaternion.identity;
+            menuPanel.gameObject.SetActive(true);
+            if (lobbyChar != null) lobbyChar.idle = true;
         }
 
         public void ShowLobby()
@@ -420,12 +656,20 @@ namespace Fortgila
             }
             else if (keyboard != null) keyboard = null;
 
-            // Pointer (right hand). If the right controller is not tracked in XR,
-            // fall back to a head-gaze pointer so buttons stay usable.
+            // Pointer (right hand). On desktop (mouse) the ray follows the mouse
+            // cursor. If the right controller is not tracked in XR, fall back to
+            // a head-gaze pointer so buttons stay usable.
             var hand = rig.right;
             Vector3 origin, dir;
             bool click;
-            if (!rig.desktop && !rig.rightTracked)
+            if (rig.desktop && Cursor.lockState != CursorLockMode.Locked)
+            {
+                Ray mr = cam.ScreenPointToRay(Input.mousePosition);
+                origin = mr.origin;
+                dir = mr.direction;
+                click = hand.triggerDown || Input.GetMouseButtonDown(0);
+            }
+            else if (!rig.desktop && !rig.rightTracked)
             {
                 origin = rig.cam.transform.position;
                 dir = rig.cam.transform.forward;
@@ -444,6 +688,7 @@ namespace Fortgila
                 if (Time.deltaTime > 0.0001f) fpsSmoothed = Mathf.Lerp(fpsSmoothed, 1f / Time.deltaTime, 0.05f);
                 diagText.text = rig.xrModeText + "   ·   " + Mathf.RoundToInt(fpsSmoothed) + " FPS";
             }
+            if (menuPanel != null && menuPanel.gameObject.activeSelf) AnimateLobby();
 
             float now = Time.time;
             if (hitmark.activeSelf && now > hitmarkUntil) hitmark.SetActive(false);
@@ -567,7 +812,11 @@ namespace Fortgila
         }
 
         public void SetStatus(string s) { if (statusText != null) statusText.text = s; }
-        public void SetName(string s) { if (nameText != null) nameText.text = "PLAYER  " + s; }
+        public void SetName(string s)
+        {
+            if (nameText != null) nameText.text = s;
+            if (lobbyName != null) lobbyName.text = (s ?? "PLAYER").ToUpperInvariant();
+        }
         public void SetUrl(string s) { if (urlText != null) urlText.text = "SERVER  " + (s == GameManager.LocalUrl ? "STANDALONE (this device)" : s); }
 
         public void SetLobby(int count, int startsInMs)

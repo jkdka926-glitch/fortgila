@@ -114,9 +114,37 @@ PROJ="$(pwd)/Fortgila"
   `Tools/shrink.ps1` prepare screenshots for review; `DumpTextures` (editor
   batch method) writes the generated maps to `Logs/textures`.
 
+## Lobby, avatars, movement and weapons (session 5)
+
+- **Lobby** (`UIManager.BuildMenu`): Fortnite Chapter 1 style screen — dark
+  navy background, top tabs (LOBBY highlighted yellow), player panel on the
+  left (level, XP bar, season, Battle Pass, daily challenges), the 3D monkey
+  character on a glowing circular platform in the center, game mode panel on
+  the right (SQUAD, mode icons, SQUAD FILL) and the big yellow **PLAY** button.
+  Only PLAY works; the tabs and lobby controls are visual placeholders. Old
+  menu tools (NAME, SERVER, SETTINGS, UPDATE, QUIT) are small footer buttons.
+- **Gorilla avatar** (`MonkeyModel.cs`): monkey head with brow, muzzle, eyes,
+  nostrils, mouth, ears and fur tufts; rounded torso; two long arms with hands,
+  fingers and thumbs; no legs. Built as combined meshes (3 renderers per
+  player). Used for the lobby character, remote players and (hands + fur
+  forearms) the first-person view.
+- **Locomotion** (`GorillaPlayer.cs`): push and swing hands on the ground,
+  walls, trees and buildings to move; GRIP on a wall climbs; fast downward push
+  jumps; momentum is kept in the air; strong friction on the ground stops
+  sliding; sphere body with overlap push-out and sub-stepped sphere-cast
+  collision. `Island.SafeSpawn` and `GorillaPlayer.SafeRespawnCheck` keep the
+  player on solid ground and put them back on land if they fall out of the
+  world.
+- **Weapons** (`WeaponCatalog.cs`): multi-part models (receiver, rails, barrel
+  and muzzle brake, curved magazine, stock, grip, trigger group, sights,
+  scope with glass). Left hand near the foregrip steadies the weapon (two-handed
+  aim, lower spread). New PBR materials: fur, skin, dark, eyeWhite, eye,
+  gunmetal, polymer.
+- **Map**: lighthouse and keeper hut added on the south-east coast.
+
 ## Install or update from GitHub (no cable)
 
-The main menu has an **UPDATE · GITHUB** button. It opens the GitHub release
+The lobby footer has an **UPDATE** button. It opens the GitHub release
 page in the headset browser:
 
 - Release page: `https://github.com/jkdka926-glitch/fortgila/releases/latest`
@@ -170,7 +198,8 @@ stored in the Windows git credential manager).
 
 The Windows player falls back to a desktop rig when no VR runtime is present:
 
-- Mouse: look. **W/A/S/D** are not used for walking (movement is arm-powered).
+- Mouse: look. The mouse cursor clicks lobby buttons (PLAY etc.).
+  **W/A/S/D** are not used for walking (movement is arm-powered).
 - Hold **left mouse** or **right mouse** and move the mouse to sweep the right
   hand; hold **Shift/Ctrl** to sweep the left hand. Sweep hands on the ground
   while moving to push yourself forward.
@@ -188,8 +217,10 @@ The Windows player falls back to a desktop rig when no VR runtime is present:
 - **Movement** (`GorillaPlayer.cs`): the rig root is a kinematic sphere moved
   by velocity. Each hand sphere that touches the world layer adds its velocity;
   the average hand velocity (scaled by *arm swing power* in Settings) becomes
-  the player velocity. Collision uses a sphere cast with wall sliding. Water
-  pushes the player up so you float. Climbing is arm movement while in contact.
+  the player velocity, reversed (push off), with extra friction on the ground.
+  GRIP on a vertical surface holds a climb; sphere-cast collision slides along
+  walls and pushes the body out of overlaps. Water floats the player. A body
+  that ends up below the terrain respawns on solid land.
 - **Weapons** (`WeaponController.cs`, `WeaponCatalog.cs`): procedural models;
   hitscan shots go to the server, which validates weapon ownership, cooldown,
   ammo and range, then ray-casts player capsules for damage and headshots.
@@ -241,7 +272,7 @@ voice relay, disconnects and `/health`.
   in-app standalone server is single player, so voice is off there); on LAN it
   works, but on high-latency internet connections it uses roughly 32 kbps per
   speaker and has no jitter buffer.
-- Bots move on a flat 2D plane (no climbing/vertical aim) and have no models
-  beyond simple capsule avatars.
+- Bots move on a flat 2D plane (no climbing/vertical aim), use the gorilla
+  avatar with a simple arm swing and do not show a weapon.
 - Meta XR SDK specific features (hand tracking, passthrough, haptics) are not
   used; the game uses OpenXR + Touch controllers only.

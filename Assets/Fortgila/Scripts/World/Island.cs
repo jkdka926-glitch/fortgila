@@ -118,6 +118,31 @@ namespace Fortgila
             return new Vector3(x, Mathf.Max(HeightAt(x, z), WaterLevel + 0.05f) + lift, z);
         }
 
+        // Spawn point that is always above solid ground and not inside a building,
+        // tree or rock. Lifts the point up until the player body sphere is free.
+        public static Vector3 SafeSpawn(float x, float z, float lift = 0.35f)
+        {
+            if (float.IsNaN(x)) x = 0f;
+            if (float.IsNaN(z)) z = 0f;
+            float r = Mathf.Sqrt(x * x + z * z);
+            if (r > 440f) { float k = 440f / r; x *= k; z *= k; }
+            // If the point is under water (ocean, lake, river), walk it toward the
+            // island centre until it reaches solid land.
+            for (int k = 0; k < 80 && HeightAt(x, z) < 0.8f; k++)
+            {
+                x *= 0.94f; z *= 0.94f;
+            }
+            Vector3 p = OnGround(x, z, lift);
+            Physics.SyncTransforms();
+            for (int i = 0; i < 30; i++)
+            {
+                Vector3 center = p + Vector3.up * GorillaPlayer.CenterOffset;
+                if (!Physics.CheckSphere(center, GorillaPlayer.Radius + 0.06f, Layers.WorldMask, QueryTriggerInteraction.Ignore)) break;
+                p.y += 0.5f;
+            }
+            return p;
+        }
+
         // The game server simulates a flat plane (y = 0 is the ground). Positions
         // sent to it use height above the terrain; positions from it are lifted
         // back onto the terrain. This keeps hit checks and distances correct on
@@ -336,6 +361,8 @@ namespace Fortgila
             // Watch towers on two hills (large structures).
             AddTower(60f, 150f, rng);
             AddTower(-110f, -120f, rng);
+            // Lighthouse landmark on the south-east coast.
+            AddLighthouse(118f, -392f);
             // Wooden dock / pier at the south beach for a landmark.
             for (int i = 0; i < 10; i++)
             {
@@ -657,6 +684,38 @@ namespace Fortgila
             // Ladder rungs.
             for (int r = 0; r < 14; r++)
                 ch.mb.Box(new Vector3(x + 1.9f, y + 1f + r, z), new Vector3(0.9f, 0.12f, 0.12f), M_Metal);
+        }
+
+        void AddLighthouse(float x, float z)
+        {
+            float y = HeightAt(x, z);
+            if (y < 1.2f) y = 1.2f;
+            var ch = ChunkAt(x, z);
+            Vector3 o = new Vector3(x, y, z);
+            // Stone plinth.
+            ch.mb.Cylinder(o - Vector3.up * 1.2f, 3.4f, 3.2f, 1.6f, 14, M_Concrete);
+            // Tapered tower: white plaster with two red bands.
+            ch.mb.Cylinder(o + Vector3.up * 0.4f, 2.6f, 2.0f, 12f, 16, M_Plaster);
+            ch.mb.Cylinder(o + Vector3.up * 4.2f, 2.36f, 2.28f, 1.1f, 16, M_Roof);
+            ch.mb.Cylinder(o + Vector3.up * 8.6f, 2.14f, 2.06f, 1.1f, 16, M_Roof);
+            // Gallery deck and rail.
+            ch.mb.Cylinder(o + Vector3.up * 12.4f, 2.9f, 2.9f, 0.3f, 16, M_Concrete);
+            ch.mb.Cylinder(o + Vector3.up * 12.7f, 2.75f, 2.75f, 0.9f, 16, M_Metal);
+            // Lantern room: glass drum with metal posts and a cone roof.
+            ch.mb.Cylinder(o + Vector3.up * 12.7f, 1.45f, 1.45f, 2.2f, 12, M_Glass);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i / 6f * Mathf.PI * 2f;
+                Vector3 p = o + new Vector3(Mathf.Cos(a) * 1.5f, 12.7f, Mathf.Sin(a) * 1.5f);
+                ch.mb.Box(p + Vector3.up * 1.1f, new Vector3(0.16f, 2.2f, 0.16f), M_Metal);
+            }
+            ch.mb.Cylinder(o + Vector3.up * 14.9f, 1.95f, 0.05f, 1.8f, 12, M_Roof);
+            ch.mb.Cylinder(o + Vector3.up * 16.7f, 0.09f, 0.02f, 1.3f, 6, M_Metal);
+            // Door and stone step on the land side.
+            ch.mb.Box(o + new Vector3(-2.45f, 1.35f, 0f), new Vector3(0.5f, 2.0f, 1.1f), M_Trim);
+            ch.mb.Box(o + new Vector3(-2.8f, 0.35f, 0f), new Vector3(0.9f, 0.5f, 1.6f), M_Concrete);
+            // Small keeper hut next to the tower.
+            AddBuilding(x - 7f, HeightAt(x - 7f, z + 3f), z + 3f, 5f, 4.2f, 2.8f, 90f, new System.Random(4242), 0.05f);
         }
 
         // ------------------------------------------------------------ materials/light

@@ -1,5 +1,7 @@
-// Remote players (humans + bots): gorilla-style capsule avatars interpolated
-// between the 10 Hz server snapshots.
+// Remote players (humans + bots): gorilla avatars (monkey head, torso, long
+// arms, no legs) built with MonkeyModel, interpolated between the 10 Hz server
+// snapshots. Hand positions from snapshots drive the arms so other players see
+// your arms swing, climb and interact.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -15,9 +17,10 @@ namespace Fortgila
         Vector3 prevPos, targetPos, curPos;
         float prevYaw, targetYaw, curYaw;
         float snapAt;
-        Transform body, headT, lhT, rhT;
-        MeshRenderer bodyR, headR;
-        Material mat;
+        MonkeyModel model;
+        bool hasHands;
+        Vector3 lhWorld, rhWorld;
+        float walkPhase;
 
         public static RemotePlayer Create(Transform parent, int id, string name, bool bot)
         {
@@ -31,48 +34,11 @@ namespace Fortgila
 
         void Build()
         {
+            // Gorilla Tag style color variety: tinted fur, same body shape.
             float hue = Mathf.Abs(Mathf.Sin(id * 12.9898f) * 43758.5453f) % 1f;
-            Color c = Color.HSVToRGB(hue, 0.45f, 0.55f);
-            mat = WeaponCatalog.Mat("Fur_" + id, c, 0f, 0.2f);
-            var skin = WeaponCatalog.Mat("Skin_" + id, new Color(0.17f, 0.15f, 0.14f), 0f, 0.15f);
-
-            var b = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            Destroy(b.GetComponent<Collider>());
-            b.name = "Body";
-            b.transform.SetParent(transform, false);
-            b.transform.localPosition = new Vector3(0, 0.62f, 0);
-            b.transform.localScale = new Vector3(0.52f, 0.55f, 0.5f);
-            body = b.transform;
-            bodyR = b.GetComponent<MeshRenderer>();
-            bodyR.sharedMaterial = mat;
-            bodyR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-
-            var h = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(h.GetComponent<Collider>());
-            h.name = "Head";
-            h.transform.SetParent(transform, false);
-            h.transform.localPosition = new Vector3(0, 1.36f, 0);
-            h.transform.localScale = Vector3.one * 0.36f;
-            headT = h.transform;
-            headR = h.GetComponent<MeshRenderer>();
-            headR.sharedMaterial = skin;
-            headR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-            lhT = MakeHand("L", skin);
-            rhT = MakeHand("R", skin);
-        }
-
-        Transform MakeHand(string n, Material m)
-        {
-            var g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(g.GetComponent<Collider>());
-            g.name = "Hand" + n;
-            g.transform.SetParent(transform, false);
-            g.transform.localScale = Vector3.one * 0.15f;
-            var r = g.GetComponent<MeshRenderer>();
-            r.sharedMaterial = m;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return g.transform;
+            Color tint = Color.Lerp(Color.white, Color.HSVToRGB(hue, 0.55f, 1f), 0.55f);
+            model = MonkeyModel.Create(transform, "Monkey", tint, false, 1f);
+            walkPhase = (id * 1.7f) % 6.28f;
         }
 
         public void Apply(SnapPlayer s, float time)
@@ -85,8 +51,19 @@ namespace Fortgila
             snapAt = Time.time;
             velocity = s.v != null && s.v.Length == 3 ? new Vector3(s.v[0], s.v[1], s.v[2]) : Vector3.zero;
             hp = s.hp; sh = s.sh;
-            if (s.lh != null && s.lh.Length == 3) lhT.position = new Vector3(s.lh[0], s.lh[1], s.lh[2]);
-            if (s.rh != null && s.rh.Length == 3) rhT.position = new Vector3(s.rh[0], s.rh[1], s.rh[2]);
+            // Human players send their real hand positions (world space). Bots use
+            // the default arm swing animation instead.
+            if (!bot && s.lh != null && s.lh.Length == 3 && s.rh != null && s.rh.Length == 3)
+            {
+                Vector3 l = new Vector3(s.lh[0], s.lh[1], s.lh[2]);
+                Vector3 r = new Vector3(s.rh[0], s.rh[1], s.rh[2]);
+                if (l.sqrMagnitude > 0.01f && r.sqrMagnitude > 0.01f && l.y > -10f && r.y > -10f)
+                {
+                    lhWorld = l; rhWorld = r; hasHands = true;
+                }
+                else hasHands = false;
+            }
+            else hasHands = false;
         }
 
         public void InitAt(Vector3 pos)
@@ -103,6 +80,20 @@ namespace Fortgila
             curYaw = Mathf.LerpAngle(prevYaw, targetYaw, k);
             transform.position = curPos;
             transform.rotation = Quaternion.Euler(0, curYaw, 0);
+
+            float speed = new Vector2(velocity.x, velocity.z).magnitude;
+            if (model == null) return;
+            if (hasHands)
+            {
+                model.SetArmTargets(lhWorld, rhWorld);
+            }
+            else
+            {
+                // Bots and idle players: gentle arm swing by speed, never human walking.
+                walkPhase += Time.deltaTime * (2f + speed * 1.4f);
+                float swing = Mathf.Sin(walkPhase) * Mathf.Min(speed * 5f, 22f);
+                model.DefaultArms(swing, 0f);
+            }
         }
     }
 
