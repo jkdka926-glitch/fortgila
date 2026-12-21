@@ -105,9 +105,10 @@ namespace Fortgila
                     {
                         if (t > 0.4f)
                         {
-                            // Standing floor assist: fast downward hand stroke near the floor.
-                            anchorFrom = new Vector3(padCenter.x - 0.28f, padTop + 0.58f, padCenter.z + 0.30f);
-                            anchorTo = new Vector3(padCenter.x - 0.28f, padTop + 0.16f, padCenter.z + 0.30f);
+                            // Standing floor assist: normal downward arm stroke at waist height
+                            // (real standing hand height, no crouching to the floor needed).
+                            anchorFrom = new Vector3(padCenter.x - 0.28f, padTop + 1.05f, padCenter.z + 0.30f);
+                            anchorTo = new Vector3(padCenter.x - 0.28f, padTop + 0.72f, padCenter.z + 0.30f);
                             maxY = rig.transform.position.y;
                             strokeT = 0f;
                             sub = 1;
@@ -116,7 +117,7 @@ namespace Fortgila
                     else if (sub == 1)
                     {
                         strokeT += dt;
-                        float k = Mathf.Clamp01(strokeT / 0.09f);
+                        float k = Mathf.Clamp01(strokeT / 0.16f);
                         rig.left.anchor.position = Vector3.Lerp(anchorFrom, anchorTo, k);
                         if (k >= 1f) { sub = 2; strokeT = 0f; }
                     }

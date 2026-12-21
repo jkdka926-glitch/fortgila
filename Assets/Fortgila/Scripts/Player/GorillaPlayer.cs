@@ -31,9 +31,14 @@ namespace Fortgila
 
         public const float MinPushSpeed = 0.35f;      // a hand slower than this does not push
         public const float MaxPushSpeed = 9f;
-        public const float GroundReach = 0.62f;        // full ground assist below this hand height above the feet
-        public const float GroundAssistReach = 1.02f;  // low moving hands below this height count as a floor push (standing players)
-        public const float JumpSpeed = 2.2f;           // upward launch speed needed to leave the ground (a hard down push)
+        // Session 8: standing players could not move. Real hand height while standing is
+        // waist / hip height (about 0.85 - 1.15 m above the feet), so the old window
+        // (full assist below 0.62 m) almost never fired and the virtual hands could not
+        // reach the floor. Arm swings now count as ground pushes from natural standing
+        // height: full power at hip height and below, fading out near the shoulders.
+        public const float GroundReach = 1.10f;        // full ground assist at or below this hand height above the feet
+        public const float GroundAssistReach = 1.55f;  // moving hands below this height count as a floor push (standing players)
+        public const float JumpSpeed = 1.70f;          // upward launch speed needed to leave the ground (a normal down stroke)
 
         public int respawnCount;
         public int groundPushes, wallPushes;
@@ -206,7 +211,7 @@ namespace Fortgila
             if (!touch && grounded && !climbing && !gripping && aboveFeet < GroundAssistReach && aboveFeet > -0.35f)
             {
                 gain = Mathf.Clamp01((GroundAssistReach - aboveFeet) / (GroundAssistReach - GroundReach));
-                if (gain > 0.15f) { touch = true; n = Vector3.up; haveNormal = true; }
+                if (gain > 0.03f) { touch = true; n = Vector3.up; haveNormal = true; }
             }
             hand.touching = touch;
             if (!touch || !haveNormal) return;

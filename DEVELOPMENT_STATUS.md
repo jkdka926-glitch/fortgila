@@ -1,6 +1,42 @@
 # Fortgila — Development Status
 
-Last updated: 2026-12-21 (session 7)
+Last updated: 2026-12-21 (session 8)
+
+## Session 8 — Standing hands can move the player (ground assist reach)
+
+User report: "I still can't move cause my hands can't reach the ground."
+
+Root cause: the standing ground assist only counted a hand push when the hand
+was below 1.02 m above the feet, and gave full power only below 0.62 m
+(crouching / touching the floor). Real standing hand height is about
+0.85 - 1.15 m (waist / hip), so a normal arm swing almost never produced a
+push (gain < 0.15 = ignored) and the jump check needed more than 2.2 m/s of
+upward launch. In the headset the player could swing the arms all day and the
+body did not move.
+
+Fix (`GorillaPlayer.cs`):
+- `GroundReach` 0.62 -> 1.10 m: full power at hip height and below.
+- `GroundAssistReach` 1.02 -> 1.55 m: fade out near the shoulders.
+- gain gate 0.15 -> 0.03: a hand at chest height still pushes a little.
+- `JumpSpeed` 2.2 -> 1.70: a normal downward stroke while standing jumps.
+
+Verification (this PC): Windows build 0 errors; E2E `HAND_MAP OK`,
+`GROUND_PUSH OK move=(0.00, 0.00, 0.14)`, `JUMP OK rise=0.36 landed=True`
+(now a waist-height stroke 1.05 -> 0.72 m, not a floor touch),
+`WALL_PUSH OK rise=0.42`, `CLIMB_HOLD OK dy=0.00`, `CLIMB OK rise=0.39`,
+`GRAVITY OK`, `RESPAWN OK`, `AUTOPILOT_DONE`; Android APK rebuilt
+(`Builds/Android/Fortgila.apk`).
+
+Still untested: real Quest 3S feel (push speed, jump height, hand heights).
+
+### Session 8 checklist
+- [x] Root cause found (ground assist window below standing hand height)
+- [x] Ground assist raised to hip/chest height, jump threshold lowered
+- [x] Desktop physics test at waist height (JUMP) passes
+- [x] Windows + Android builds pass
+- [ ] Real Quest 3S: standing arm swings move the player
+- [ ] Real Quest 3S: downward stroke jumps, wall grip climbs
+- [ ] Tune `IgnoreArmPower` / `JumpSpeed` if the movement feels too weak or too strong
 
 ## Session 7 — Hand alignment, collider/movement repair, home screen
 
