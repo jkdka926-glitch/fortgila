@@ -156,6 +156,10 @@ namespace Fortgila
                 pitch = pitch,
                 lh = V(rig.left.worldPos),
                 rh = V(rig.right.worldPos),
+                lrot = Q(rig.left.worldRot),
+                rrot = Q(rig.right.worldRot),
+                lc = CurlMain(rig.left.curl), li = rig.left.curl[0],
+                rc = CurlMain(rig.right.curl), ri = rig.right.curl[0],
                 st = st,
                 held = weapons.Held ? weapons.key : "",
             };
@@ -163,6 +167,8 @@ namespace Fortgila
         }
 
         static float[] V(Vector3 v) { return new[] { v.x, v.y, v.z }; }
+        static float[] Q(Quaternion q) { return new[] { q.x, q.y, q.z, q.w }; }
+        static float CurlMain(float[] c) { return (c[1] + c[2] + c[3]) / 3f; }
 
         // ------------------------------------------------------------ events
 

@@ -20,6 +20,9 @@ namespace Fortgila
         MonkeyModel model;
         bool hasHands;
         Vector3 lhWorld, rhWorld;
+        Quaternion lRot = Quaternion.identity, rRot = Quaternion.identity;
+        bool rotOk;
+        float lc = 0.24f, li = 0.22f, rc = 0.24f, ri = 0.22f, botCurl = 0.24f;
         float walkPhase;
 
         public static RemotePlayer Create(Transform parent, int id, string name, bool bot)
@@ -64,6 +67,29 @@ namespace Fortgila
                 else hasHands = false;
             }
             else hasHands = false;
+            // Hand rotations and finger curls (optional new fields, humans only).
+            rotOk = false;
+            if (!bot && s.lrot != null && s.lrot.Length >= 4 && s.rrot != null && s.rrot.Length >= 4)
+            {
+                var ql = new Quaternion(s.lrot[0], s.lrot[1], s.lrot[2], s.lrot[3]);
+                var qr = new Quaternion(s.rrot[0], s.rrot[1], s.rrot[2], s.rrot[3]);
+                if (IsFinite(ql) && IsFinite(qr) && ql.x * ql.x + ql.y * ql.y + ql.z * ql.z + ql.w * ql.w > 0.25f && qr.x * qr.x + qr.y * qr.y + qr.z * qr.z + qr.w * qr.w > 0.25f)
+                {
+                    lRot = ql; rRot = qr; rotOk = true;
+                }
+            }
+            if (!bot)
+            {
+                lc = Mathf.Clamp01(s.lc); li = Mathf.Clamp01(s.li);
+                rc = Mathf.Clamp01(s.rc); ri = Mathf.Clamp01(s.ri);
+            }
+            else botCurl = Proto.IsWeapon(s.held) ? 0.55f : 0.24f;
+        }
+
+        static bool IsFinite(Quaternion q)
+        {
+            return !float.IsNaN(q.x) && !float.IsNaN(q.y) && !float.IsNaN(q.z) && !float.IsNaN(q.w)
+                && !float.IsInfinity(q.x) && !float.IsInfinity(q.y) && !float.IsInfinity(q.z) && !float.IsInfinity(q.w);
         }
 
         public void InitAt(Vector3 pos)
@@ -85,7 +111,7 @@ namespace Fortgila
             if (model == null) return;
             if (hasHands)
             {
-                model.SetArmTargets(lhWorld, rhWorld);
+                model.SetArmTargets(lhWorld, rhWorld, lRot, rRot, rotOk, lc, li, rc, ri);
             }
             else
             {
@@ -93,6 +119,7 @@ namespace Fortgila
                 walkPhase += Time.deltaTime * (2f + speed * 1.4f);
                 float swing = Mathf.Sin(walkPhase) * Mathf.Min(speed * 5f, 22f);
                 model.DefaultArms(swing, 0f);
+                model.SetFingerCurls(botCurl, botCurl);
             }
         }
     }

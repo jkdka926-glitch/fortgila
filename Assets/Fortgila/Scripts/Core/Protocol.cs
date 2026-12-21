@@ -61,7 +61,7 @@ namespace Fortgila
     [Serializable] public class PlayerInfo { public int id; public string name; public bool bot; public float[] spawn; }
     [Serializable] public class LootInfo { public string id, k; public float x, y, z; public int n; }
     [Serializable] public class StartMsg { public string t, matchId; public int you, seed, bots; public PlayerInfo[] players; public LootInfo[] loot; public StormState storm; }
-    [Serializable] public class SnapPlayer { public int id; public float[] p; public float yaw, pitch; public float[] v, lh, rh; public int st, hp, sh; public string held; }
+    [Serializable] public class SnapPlayer { public int id; public float[] p; public float yaw, pitch; public float[] v, lh, rh; public float[] lrot, rrot; public float lc, li, rc, ri; public int st, hp, sh; public string held; }
     [Serializable] public class SnapMsg { public string t; public float time; public int alive, ph; public StormState storm; public SnapPlayer[] players; }
     [Serializable] public class AmmoObj { public int light, medium, heavy, shell; }
     [Serializable] public class MatsObj { public int wood, brick, metal; }
@@ -89,7 +89,7 @@ namespace Fortgila
     // ---- outgoing ----
     [Serializable] public class HelloOut { public string t = "hello", name; public int ver = Proto.Ver; }
     [Serializable] public class TypeOut { public string t; public TypeOut(string t) { this.t = t; } }
-    [Serializable] public class InOut { public string t = "in"; public int seq; public float[] p, v, lh, rh; public float yaw, pitch; public int st; public string held; }
+    [Serializable] public class InOut { public string t = "in"; public int seq; public float[] p, v, lh, rh, lrot, rrot; public float yaw, pitch; public float lc, li, rc, ri; public int st; public string held; }
     [Serializable] public class ShotOut { public string t = "shot"; public int seq; public string w; public float[] o, d; }
     [Serializable] public class TakeOut { public string t = "take"; public string id; }
     [Serializable] public class DropOut { public string t = "drop"; public string k; public int n; public float[] p; }

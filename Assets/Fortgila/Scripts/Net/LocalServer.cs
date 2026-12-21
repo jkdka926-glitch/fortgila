@@ -53,6 +53,8 @@ namespace Fortgila
             public string name;
             public bool bot;
             public float[] p = new float[3], v = new float[3], lh = new float[3], rh = new float[3];
+            public float[] lrot, rrot;                       // hand rotations (xyzw), humans only
+            public float lc = 0.24f, li = 0.22f, rc = 0.24f, ri = 0.22f;   // finger curls
             public float yaw, pitch;
             public int st = Proto.StGrounded, hp = 100, sh = 0, kills = 0, placement = 0;
             public bool alive = true;
@@ -478,6 +480,12 @@ namespace Fortgila
             if (IsVec3(m.v)) { me.v[0] = Mathf.Clamp(m.v[0], -60f, 60f); me.v[1] = Mathf.Clamp(m.v[1], -60f, 60f); me.v[2] = Mathf.Clamp(m.v[2], -60f, 60f); }
             if (IsVec3(m.lh)) { me.lh[0] = m.lh[0]; me.lh[1] = m.lh[1]; me.lh[2] = m.lh[2]; }
             if (IsVec3(m.rh)) { me.rh[0] = m.rh[0]; me.rh[1] = m.rh[1]; me.rh[2] = m.rh[2]; }
+            if (IsVec4(m.lrot)) me.lrot = new[] { m.lrot[0], m.lrot[1], m.lrot[2], m.lrot[3] };
+            if (IsVec4(m.rrot)) me.rrot = new[] { m.rrot[0], m.rrot[1], m.rrot[2], m.rrot[3] };
+            if (Finite(m.lc)) me.lc = Mathf.Clamp01(m.lc);
+            if (Finite(m.li)) me.li = Mathf.Clamp01(m.li);
+            if (Finite(m.rc)) me.rc = Mathf.Clamp01(m.rc);
+            if (Finite(m.ri)) me.ri = Mathf.Clamp01(m.ri);
             me.st = m.st & ~Proto.StSpectating;
             if (!string.IsNullOrEmpty(m.held) && Proto.IsWeapon(m.held)) me.held = m.held;
         }
@@ -822,6 +830,7 @@ namespace Fortgila
                 {
                     id = pl.id, p = R3(pl.p), yaw = R2(pl.yaw), pitch = R2(pl.pitch),
                     v = R3(pl.v), lh = R3(pl.lh), rh = R3(pl.rh),
+                    lrot = pl.lrot, rrot = pl.rrot, lc = pl.lc, li = pl.li, rc = pl.rc, ri = pl.ri,
                     st = pl.st, hp = pl.hp, sh = pl.sh, held = pl.held,
                 });
             }
@@ -911,6 +920,7 @@ namespace Fortgila
         static float Sq(float n) { return n * n; }
         static bool Finite(float n) { return !float.IsNaN(n) && !float.IsInfinity(n); }
         static bool IsVec3(float[] v) { return v != null && v.Length >= 3 && Finite(v[0]) && Finite(v[1]) && Finite(v[2]); }
+        static bool IsVec4(float[] v) { return v != null && v.Length >= 4 && Finite(v[0]) && Finite(v[1]) && Finite(v[2]) && Finite(v[3]); }
 
         static int AmmoIndex(string t)
         {

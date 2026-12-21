@@ -229,6 +229,26 @@ namespace Fortgila
                             bool ok = inv.mats[idx] == matsBefore - dropN && LootCount() > lootCountBefore;
                             Debug.Log("[FortgilaScript] DROP " + (ok ? "OK" : "FAIL") + " kind=" + mat + " n=" + dropN + " mats=" + inv.mats[0] + "/" + inv.mats[1] + "/" + inv.mats[2] + " lootCount=" + lootCountBefore + "->" + LootCount());
                         }
+                        // Gravity test: lift the body 3 m above the ground and let it fall.
+                        // Gravity must pull it back onto the floor (no hovering).
+                        Vector3 cur = gm.rig.transform.position;
+                        respawnGroundY = Island.HeightAt(cur.x, cur.z);
+                        float solid = Mathf.Max(respawnGroundY, Island.WaterLevel);
+                        Vector3 up = cur; up.y = solid + 3f;
+                        gm.rig.transform.position = up;
+                        p.move.ResetAt(up);
+                        p.move.grounded = false;
+                        Next();
+                    }
+                    break;
+
+                case 15: // gravity test result, then the fall-through respawn test
+                    if (t > 1.4f)
+                    {
+                        Vector3 pos = gm.rig.transform.position;
+                        float solid = Mathf.Max(respawnGroundY, Island.WaterLevel);
+                        bool landed = p.move.grounded && pos.y <= solid + 0.14f && pos.y >= solid - 0.35f;
+                        Debug.Log("[FortgilaScript] GRAVITY " + (landed ? "OK" : "FAIL") + " drop=3.00 y=" + pos.y.ToString("0.00") + " groundY=" + solid.ToString("0.00") + " grounded=" + p.move.grounded + " airTime=" + p.move.airTime.ToString("0.00") + " vy=" + p.move.velocity.y.ToString("0.00"));
                         // Fall-through test: move the body 12 m below the terrain. The safe
                         // respawn must put the player back on solid ground.
                         respawnBefore = p.move.respawnCount;
@@ -239,7 +259,7 @@ namespace Fortgila
                     }
                     break;
 
-                case 15:
+                case 16:
                     if (t > 0.8f)
                     {
                         Vector3 pos = gm.rig.transform.position;

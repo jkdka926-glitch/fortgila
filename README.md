@@ -114,6 +114,39 @@ PROJ="$(pwd)/Fortgila"
   `Tools/shrink.ps1` prepare screenshots for review; `DumpTextures` (editor
   batch method) writes the generated maps to `Logs/textures`.
 
+## Articulated player model, finger tracking, movement fix (session 6)
+
+- **Articulated monkey (`MonkeyModel.cs`)**: static body + head mesh (no legs)
+  plus two skinned arms (shoulder, upper arm, elbow, forearm, wrist, hand) and
+  4 fingers × 3 joints + a 2-joint thumb per hand. 2-bone IK bends the elbows
+  naturally (remote players and first person); skin weights are 1-bone for low
+  Quest cost; materials: fur + skin (plus dark/eyeWhite/eye on the body).
+- **Finger tracking (`VRRig.UpdateFingers`)**: analog trigger -> index, grip ->
+  middle/ring/little fingers, thumb from grip + primary button, secondary
+  button curls the outer fingers; all values are smoothed. Desktop keys: J =
+  right trigger, K = right grip, E/F = right buttons, Shift/Ctrl = left
+  trigger/grip, Q/R = left buttons.
+- **First person**: `VRRig` builds a monkey body without the head inside the
+  rig; `MonkeyModel.UpdateFirstPerson` solves both arm IK chains from the head
+  to the controller poses each frame, hand rotation = controller rotation.
+  Visible in the VR lobby and in matches (desktop: matches only).
+- **Floating / glitching fix**: `VRRig` now applies ONE tracking-space offset
+  (`originYOffset`: 0 in Floor mode, 1.55 m in Device mode) to the head AND
+  both hands, and retries Floor tracking origin after XR starts. Before, the
+  head was lifted but the hands stayed at ground level, so hands were always
+  "touching" the ground. `GorillaPlayer` now always applies gravity: only a
+  hand moving faster than 0.35 m/s pushes a surface; resting hands do nothing;
+  GRIP on walls holds/climbs; low hand swings near the floor push off the
+  ground so standing players can move; ground detection uses a downward ray
+  with height-field fallback and sticks to floors/slopes.
+- **Multiplayer arm sync**: `in`/`snap` messages carry optional `lrot`, `rrot`
+  (hand rotation quaternion) and `lc/li/rc/ri` (finger curls); bots use the
+  default swing. Updated in `Protocol.cs`, `LocalServer.cs`, `RemotePlayers.cs`
+  and `Server/src/match.js`.
+- Automated tests: new `GRAVITY OK` check in `AutoPilot` (body lifted 3 m,
+  must fall and land on the floor), all earlier checks still pass, server
+  tests 12/12. Not yet tested on a Quest 3S.
+
 ## Lobby, avatars, movement and weapons (session 5)
 
 - **Lobby** (`UIManager.BuildMenu`): Fortnite Chapter 1 style screen — dark

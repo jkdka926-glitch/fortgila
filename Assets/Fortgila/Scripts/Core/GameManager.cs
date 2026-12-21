@@ -526,7 +526,7 @@ namespace Fortgila
                 if (Vector3.Distance(sp, rig.transform.position) > 0.05f && sp.y > rig.transform.position.y) rig.transform.position = sp;
                 bool groundHit = Physics.Raycast(rig.transform.position + Vector3.up * 1.5f, Vector3.down, out RaycastHit sh, 8f, Layers.WorldMask, QueryTriggerInteraction.Ignore);
                 bool blocked = Physics.CheckSphere(rig.transform.position + Vector3.up * GorillaPlayer.CenterOffset, GorillaPlayer.Radius - 0.02f, Layers.WorldMask, QueryTriggerInteraction.Ignore);
-                Debug.Log("[FortgilaTest] SPAWN pos=" + rig.transform.position.ToString("0.00") + " groundHit=" + groundHit + (groundHit ? " hitY=" + sh.point.y.ToString("0.00") : "") + " blocked=" + blocked + " terrainY=" + Island.HeightAt(rig.transform.position.x, rig.transform.position.z).ToString("0.00"));
+                Debug.Log("[FortgilaTest] SPAWN pos=" + rig.transform.position.ToString("0.00") + " groundHit=" + groundHit + (groundHit ? " hitY=" + sh.point.y.ToString("0.00") : "") + " blocked=" + blocked + " terrainY=" + Island.HeightAt(rig.transform.position.x, rig.transform.position.z).ToString("0.00") + " eyeY=" + rig.cam.transform.position.y.ToString("0.00") + " xrFloor=" + rig.floorOrigin + " xrOffset=" + rig.originYOffset.ToString("0.00") + " desktop=" + rig.desktop);
             }
             Debug.Log("[Fortgila] OnStart player reset");
             UIManager.I.EnterMatch();

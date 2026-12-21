@@ -47,6 +47,10 @@ export function isVec3(v) {
   return Array.isArray(v) && v.length >= 3 && isFiniteNum(v[0]) && isFiniteNum(v[1]) && isFiniteNum(v[2]);
 }
 
+export function isVec4(v) {
+  return Array.isArray(v) && v.length >= 4 && isFiniteNum(v[0]) && isFiniteNum(v[1]) && isFiniteNum(v[2]) && isFiniteNum(v[3]);
+}
+
 export function sanitizeName(name) {
   if (typeof name !== "string") return "Player";
   // printable characters only, collapse whitespace, max 16 chars

@@ -1,18 +1,113 @@
 # Fortgila — Development Status
 
-Last updated: 2026-12-21 (session 5)
+Last updated: 2026-12-21 (session 6)
+
+## Session 6 — Player model, arm tracking and movement fix
+
+Status: code implemented, Windows build + automated tests pass, Android APK
+built. **NOT tested on a Quest 3S** (no headset is connected to this PC), so
+the headset items below stay untested.
+
+### Root cause of the floating / glitching bug (found in the code)
+1. `VRRig.TickXR` lifted ONLY the head by 1.5 m when the XR tracking origin was
+   not Floor (`if (!floorOrigin && hp.y < 1.2f) hp.y += 1.5f;`) while both hand
+   poses stayed in raw device-origin space (about 0 = ground level of the rig).
+   The tracked hands were therefore inside the terrain on every frame.
+2. `GorillaPlayer.CheckHand` counted ANY overlapping hand as a push, even a
+   resting / jittering one. With hands in the ground `contacts > 0` every frame,
+   so gravity was never applied, `grounded` was forced false and the velocity
+   was blended towards the tracking jitter: the body hovered, shook and could
+   not push off (the hands could not move because the body followed them).
+3. Ground detection used a `SphereCast` that fails while the body sphere
+   already overlaps the ground (slopes, spawn, build pieces), so `grounded`
+   flickered.
+4. `TrySetTrackingOriginMode(Floor)` was attempted once in `Build()` before the
+   XR subsystem was ready and never retried.
+
+### Fixes and new systems
+- [x] XR origin: one `originYOffset` (0 in Floor mode, 1.55 m in Device mode) is
+  now applied to the head AND both hand anchors; Floor mode is retried every
+  second until it succeeds; origin, offset, head and hand heights are logged
+  (`[FortgilaXR]`). Tested on desktop only. [ ] On-device origin check.
+- [x] Movement (`GorillaPlayer.cs` rebuilt):
+  - gravity always runs; a hand only pushes when it moves faster than 0.35 m/s
+  - resting/jittering hands do nothing, so they cannot suspend the body
+  - GRIP on a wall/tree/building holds and climbs; without grip you slide
+  - standing ground assist: a low moving hand (below 0.70 m above the feet)
+    pushes off the floor even without touching geometry
+  - jump boost capped, speed capped, water floats, safe respawn kept
+  - ground detection: downward ray from the body center with height-field
+    fallback, sticks to floors/slopes within 0.5 m, small-penetration floor
+- [x] Desktop test `[FortgilaScript] GRAVITY OK drop=3.00`: body lifted 3 m and
+  let go fell back and landed on the floor (`y=7.63 groundY=7.64 grounded=True`).
+- [x] Spawn test `SPAWN ... groundHit=True blocked=False` + `RESPAWN OK`.
+- [x] Articulated monkey (`MonkeyModel.cs` rewritten): body/head mesh (no legs)
+  plus two skinned arms with shoulder, upper arm, elbow, forearm, wrist and
+  hand bones; 4 fingers × 3 joints + 2-joint thumb per hand; 2-bone analytic
+  IK with a pole vector for natural elbow bends; rounded joint geometry so
+  joints do not separate; materials fur + skin. Lobby screenshot reviewed.
+- [x] Finger tracking: analog `trigger` -> index, `grip` -> middle/ring/little,
+  `secondary` button -> extra curl, `primary` button + grip -> thumb; smooth
+  lerp (`VRRig.UpdateFingers`). Code + compile only. [ ] On-device finger check.
+- [x] First-person (`VRRig` + `MonkeyModel.UpdateFirstPerson`): body without
+  the head, both arms IK from the tracked head to the controller poses with
+  wrist rotation = controller rotation, fingers driven by the inputs; old
+  floating hand meshes removed; visible in the lobby in VR and in matches
+  (desktop match screenshot reviewed). [ ] VR check.
+- [x] Third-person / multiplayer: remote avatars are the new articulated
+  monkey; bots use `DefaultArms` swing + finger curl by weapon; humans use
+  snapshot hand IK with hand rotation quaternion and finger curls. Protocol
+  `in` and `snap` extended with optional `lrot`, `rrot`, `lc`, `li`, `rc`, `ri`
+  in `Protocol.cs`, `LocalServer.cs` and `Server/src/match.js`; server tests
+  12/12 pass. [ ] Not yet seen on a second headset / client.
+- [x] Windows build (0 errors), standalone E2E (FIRE, LOOT, BUILD, EDIT,
+  BUILD_DESTROY, WEAPON_PICKUP, HEAL_PICKUP, USE, DROP, GRAVITY, RESPAWN all OK,
+  no exceptions), Android build OK (arm64-v8a APK).
+- [!] Blocked: Quest 3S on-device test — no headset/ADB device on this PC.
+
+### Section 7 verification checklist
+- [x] Player spawns at the correct height (desktop spawn log: 0.25 m above
+  ground; ground reached) — [ ] on headset
+- [x] Gravity works (desktop `GRAVITY OK`) — [ ] on headset
+- [x] Player reaches the ground (desktop) — [ ] on headset
+- [x] Player no longer floats (desktop landing, origin/hand offset fix) —
+  [ ] on headset
+- [/] Player no longer glitches (resting-hand gravity bug removed; needs VR run)
+- [/] Player can move (code rebuilt; needs VR arm-swing run)
+- [/] Arms follow controller tracking (code; needs VR run)
+- [/] Elbows bend naturally (IK in code; FP render checked on desktop)
+- [/] Wrists rotate correctly (controller rotation in code; needs VR run)
+- [/] Fingers move individually (5 curl channels in code; needs VR run)
+- [/] Triggers control finger movement (analog trigger -> index; needs VR run)
+- [/] Buttons control finger movement (primary/secondary mapped; needs VR run)
+- [/] Grip controls finger movement (grip -> middle/ring/little + thumb; needs VR run)
+- [/] Hands interact with surfaces (push / wall / grip climbing code; needs VR run)
+- [/] Gorilla-style locomotion works (code + desktop gravity test; needs VR run)
+- [/] Multiplayer arm animations synchronize (protocol fields + server tests;
+  needs a second client in the world)
+
+Not done yet / open risks:
+- No on-device check was possible. If the headset is in Floor mode with a badly
+  calibrated Guardian floor, the eyes still follow the XR floor height.
+- Pushing with the hands in VR (swing feel, climb, jump) is untested.
+- Remote human hand rotations were only compiled and covered by server tests.
 
 ## Overall progress
 
-**~90%** — Session 5 added the Fortnite-style lobby (the only working button is
+**~92%** — Session 5 added the Fortnite-style lobby (the only working button is
 the yellow PLAY button), the gorilla player model (monkey head, torso, long
 arms, no legs), rebuilt gorilla locomotion and the safe-respawn fix for the
 fall-through bug, rebuilt the weapon models and added fur/skin/gunmetal/polymer
-materials.
-**Still not verified on a real Quest 3S:** head tracking, controller clicks,
-arm-swing feel, climbing, reload gesture, microphone voice and on-device FPS.
-Everything testable on this PC (Windows build, standalone E2E including a
-fall-through respawn test, Android build) passes.
+materials. Session 6 replaced the model with an articulated skinned monkey
+(shoulder/elbow/wrist joints, 5 fingers × 3 joints), added controller finger
+tracking, a first-person body with IK arms, synced hand rotation/finger curl
+for remote players, and rebuilt XR origin handling and Gorilla movement to fix
+the floating/glitching bug.
+**Still not verified on a real Quest 3S:** head tracking, XR floor origin,
+controller clicks, finger tracking, arm-swing feel, climbing, reload gesture,
+microphone voice and on-device FPS. Everything testable on this PC (Windows
+build, standalone E2E including gravity and fall-through respawn tests, server
+tests, Android build) passes.
 
 ## Session 5 — Lobby UI + VR battle royale overhaul
 

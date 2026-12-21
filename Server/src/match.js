@@ -10,7 +10,7 @@ import {
 import { Storm } from "./storm.js";
 import { BOT_NAMES, makeBotBrain, updateBots } from "./bots.js";
 import {
-  round2, r3, clamp, makeRng, shuffle, randRange, randInt, isVec3, isFiniteNum,
+  round2, r3, clamp, makeRng, shuffle, randRange, randInt, isVec3, isVec4, isFiniteNum,
   rayCapsule,
 } from "./util.js";
 
@@ -341,6 +341,9 @@ export class Match {
         v: r3(pl.v),
         lh: r3(pl.lh),
         rh: r3(pl.rh),
+        lrot: pl.lrot || null,
+        rrot: pl.rrot || null,
+        lc: pl.lc ?? 0.24, li: pl.li ?? 0.22, rc: pl.rc ?? 0.24, ri: pl.ri ?? 0.22,
         st: pl.st,
         hp: pl.hp,
         sh: pl.sh,
@@ -389,6 +392,12 @@ export class Match {
     if (isVec3(msg.v)) player.v = [clamp(msg.v[0], -60, 60), clamp(msg.v[1], -60, 60), clamp(msg.v[2], -60, 60)];
     if (isVec3(msg.lh)) player.lh = msg.lh.slice(0, 3);
     if (isVec3(msg.rh)) player.rh = msg.rh.slice(0, 3);
+    if (isVec4(msg.lrot)) player.lrot = msg.lrot.slice(0, 4);
+    if (isVec4(msg.rrot)) player.rrot = msg.rrot.slice(0, 4);
+    if (isFiniteNum(msg.lc)) player.lc = clamp(msg.lc, 0, 1);
+    if (isFiniteNum(msg.li)) player.li = clamp(msg.li, 0, 1);
+    if (isFiniteNum(msg.rc)) player.rc = clamp(msg.rc, 0, 1);
+    if (isFiniteNum(msg.ri)) player.ri = clamp(msg.ri, 0, 1);
     if (Number.isFinite(msg.st)) player.st = (msg.st | 0) & ~ST_SPECTATING;
     if (typeof msg.held === "string" && WEAPONS[msg.held]) player.held = msg.held;
     player.lastInputAt = now;

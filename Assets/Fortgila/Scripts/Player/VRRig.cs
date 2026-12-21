@@ -2,9 +2,14 @@
 // UnityEngine.XR.InputDevices (OpenXR), plus a desktop fallback (mouse look +
 // mouse-drag arm swinging) used in the Editor and Windows test builds.
 //
-// Head tracking: OpenXR poses are read from the head device every frame and
-// applied to the camera. (The old code never applied the head pose, so on the
-// headset the camera stayed at the rig origin with no head tracking.)
+// Session 6 fixes:
+//  - ONE tracking-space offset (originYOffset) is applied to the head AND both
+//    hands. Before, only the head got +1.5 m in device-origin mode while the
+//    hands stayed at raw device height (in the ground), which made hand contacts
+//    fire every frame and kept the body hovering / glitching.
+//  - Floor tracking origin is retried after the XR subsystem starts.
+//  - Analog trigger / grip + buttons drive an articulated first-person monkey
+//    (two IK arms with individual fingers). Old floating hand meshes are gone.
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR;
@@ -20,6 +25,9 @@ namespace Fortgila
         public bool touching, tracked;
         public bool trigger, triggerDown, grip, gripDown, primaryDown, secondaryDown, menuDown, menuHeld;
         public bool primaryDownRaw, secondaryDownRaw;
+        public bool primary, secondary;          // held state (finger animation)
+        public float triggerAxis, gripAxis;      // analog values 0..1 (trigger / grip)
+        public float[] curl = new float[5];      // smoothed finger curl: index, middle, ring, little, thumb
         public Vector2 axis;
     }
 
@@ -33,17 +41,19 @@ namespace Fortgila
         public bool xrActive, headTracked, leftTracked, rightTracked, floorOrigin;
         public int xrSubsystemCount;
         public string xrModeText = "XR: starting";
+        public TrackingOriginModeFlags originMode = TrackingOriginModeFlags.Unknown;
+        public float originYOffset;
         public Transform LeftHand => left.anchor;
         public Transform RightHand => right.anchor;
 
         InputDevice ldev, rdev, hdev;
         Transform head;
-        float devCheckAt, nextDiagAt;
+        MonkeyModel fpModel;
+        float devCheckAt, nextDiagAt, nextOriginCheckAt;
         bool loggedFirstHead;
         // desktop fallback state
         float yaw, pitch;
         Vector3 rOffset, lOffset;
-        Material handMat, handMatL;
 
         public static VRRig Create(Transform parent)
         {
@@ -72,35 +82,56 @@ namespace Fortgila
             // Keep the camera at the rig origin until a real head pose arrives.
             head.localPosition = new Vector3(0f, 1.6f, 0f);
 
-            handMat = null;
-            handMatL = null;
-            left.anchor = MakeHand("Hand_L", left, handMatL, true);
-            right.anchor = MakeHand("Hand_R", right, handMat, false);
+            // Hand anchors only. The visible hands are part of the first-person monkey model.
+            left.anchor = MakeAnchor("Hand_L", left);
+            right.anchor = MakeAnchor("Hand_R", right);
             left.label = "L"; right.label = "R";
+            for (int i = 0; i < 5; i++) { left.curl[i] = 0.22f; right.curl[i] = 0.22f; }
 
-            // Floor tracking origin.
+            // First-person monkey body (no head) + two IK arms with fingers.
+            fpModel = MonkeyModel.Create(transform, "FirstPersonMonkey", new Color(0.72f, 0.60f, 0.48f), true, 1f, false, true);
+            fpModel.gameObject.SetActive(false);
+
+            desktop = Application.platform != RuntimePlatform.Android && !XRSettings.isDeviceActive;
+            TryFloorOrigin();
+            Debug.Log("[FortgilaXR] build: platform=" + Application.platform + " xrEnabled=" + XRSettings.enabled + " xrActive=" + XRSettings.isDeviceActive + " subsystems=" + xrSubsystemCount + " desktop=" + desktop + " origin=" + originMode + " offset=" + originYOffset);
+        }
+
+        // Read / set the XR tracking origin. Floor mode gives true eye height above the rig
+        // (the rig stands on the floor). If Floor is not available we fall back to Device
+        // mode and lift BOTH head and hands by the same offset so they stay in one space.
+        void TryFloorOrigin()
+        {
             var subsystems = new List<XRInputSubsystem>();
             SubsystemManager.GetInstances(subsystems);
             xrSubsystemCount = subsystems.Count;
+            if (xrSubsystemCount == 0) return;
+            bool anyFloor = false;
+            TrackingOriginModeFlags mode = TrackingOriginModeFlags.Unknown;
             foreach (var s in subsystems)
             {
-                bool ok = s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
-                if (!ok) s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Device);
-                s.TryRecenter();
-                floorOrigin = ok;
-                Debug.Log("[FortgilaXR] input subsystem '" + s.SubsystemDescriptor.id + "' floor=" + ok + " mode=" + s.GetTrackingOriginMode());
+                mode = s.GetTrackingOriginMode();
+                if (mode != TrackingOriginModeFlags.Floor && s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor))
+                {
+                    s.TryRecenter();
+                    mode = s.GetTrackingOriginMode();
+                }
+                if (mode == TrackingOriginModeFlags.Floor) anyFloor = true;
             }
-            desktop = Application.platform != RuntimePlatform.Android && !XRSettings.isDeviceActive;
-            Debug.Log("[FortgilaXR] build: platform=" + Application.platform + " xrEnabled=" + XRSettings.enabled + " xrActive=" + XRSettings.isDeviceActive + " subsystems=" + subsystems.Count + " desktop=" + desktop);
+            bool changed = floorOrigin != anyFloor || originMode != mode;
+            floorOrigin = anyFloor;
+            originMode = mode;
+            originYOffset = floorOrigin ? 0f : 1.55f;
+            if (changed)
+                Debug.Log("[FortgilaXR] tracking origin: mode=" + mode + " floor=" + floorOrigin + " yOffset=" + originYOffset + " subsystems=" + xrSubsystemCount);
         }
 
-        Transform MakeHand(string name, Hand hand, Material mat, bool isLeft)
+        Transform MakeAnchor(string name, Hand hand)
         {
             var anchor = new GameObject(name).transform;
             anchor.SetParent(transform, false);
-            // Gorilla hand with fur forearm (replaces the old sphere primitive).
-            hand.visual = MonkeyModel.BuildHand(anchor, isLeft, isLeft ? new Color(0.92f, 0.86f, 0.78f) : new Color(0.96f, 0.88f, 0.78f)).transform;
             hand.anchor = anchor;
+            hand.visual = null;
             return anchor;
         }
 
@@ -135,6 +166,11 @@ namespace Fortgila
                 if (!hdev.isValid) hdev = InputDevices.GetDeviceAtXRNode(XRNode.Head);
                 ldev = FindHand(false);
                 rdev = FindHand(true);
+                if (!floorOrigin && Time.unscaledTime > nextOriginCheckAt)
+                {
+                    nextOriginCheckAt = Time.unscaledTime + 1f;
+                    TryFloorOrigin();
+                }
                 if (hdev.isValid && !loggedFirstHead)
                 {
                     loggedFirstHead = true;
@@ -150,7 +186,8 @@ namespace Fortgila
             rightTracked = rdev.isValid;
             xrModeText = desktop
                 ? "XR: OFF (desktop test mode)"
-                : "XR: " + (xrActive ? "ACTIVE" : "starting") + "   HEAD: " + (headTracked ? "OK" : "no") + "   LEFT: " + (leftTracked ? "OK" : "no") + "   RIGHT: " + (rightTracked ? "OK" : "no");
+                : "XR: " + (xrActive ? "ACTIVE" : "starting") + "   HEAD: " + (headTracked ? "OK" : "no") + "   LEFT: " + (leftTracked ? "OK" : "no") + "   RIGHT: " + (rightTracked ? "OK" : "no")
+                  + (floorOrigin ? "   FLOOR" : "   DEVICE+" + originYOffset.ToString("0.0") + "m");
         }
 
         public void Tick(float dt)
@@ -159,25 +196,23 @@ namespace Fortgila
             {
                 devCheckAt = Time.unscaledTime + 0.5f;
                 RefreshDevices();
-                if (Time.unscaledTime > nextDiagAt)
+                if (Time.unscaledTime > nextDiagAt && !desktop)
                 {
                     nextDiagAt = Time.unscaledTime + 3f;
-                    Debug.Log("[FortgilaXR] " + xrModeText + " floorOrigin=" + floorOrigin + " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("0") +
-                              " rig=" + transform.position.ToString("0.0") + " headLocal=" + head.localPosition.ToString("0.00") + " rigCamY=" + cam.transform.position.y.ToString("0.00"));
+                    Debug.Log("[FortgilaXR] " + xrModeText + " floorOrigin=" + floorOrigin + " originMode=" + originMode + " yOffset=" + originYOffset +
+                              " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("0") +
+                              " rig=" + transform.position.ToString("0.0") + " headLocal=" + head.localPosition.ToString("0.00") +
+                              " handLY=" + left.anchor.localPosition.y.ToString("0.00") + " handRY=" + right.anchor.localPosition.y.ToString("0.00") +
+                              " rigCamY=" + cam.transform.position.y.ToString("0.00"));
                 }
             }
             if (desktop) TickDesktop(dt);
             else TickXR(dt);
-            // Desktop test mode: hide the floating hands on the lobby screen (the
-            // mouse pointer clicks there). In VR the hands stay visible.
-            if (desktop && left.visual != null && right.visual != null)
-            {
-                bool menu = GameManager.I != null && GameManager.I.state == GameState.Menu;
-                if (left.visual.gameObject.activeSelf == menu) left.visual.gameObject.SetActive(!menu);
-                if (right.visual.gameObject.activeSelf == menu) right.visual.gameObject.SetActive(!menu);
-            }
             UpdateVelocity(dt, left);
             UpdateVelocity(dt, right);
+            UpdateFingers(left, dt);
+            UpdateFingers(right, dt);
+            UpdateFirstPerson(dt);
         }
 
         void ClearEdges(Hand h)
@@ -188,6 +223,7 @@ namespace Fortgila
         void TickXR(float dt)
         {
             ClearEdges(left); ClearEdges(right);
+            Vector3 off = new Vector3(0f, originYOffset, 0f);   // same offset for head AND hands
 
             // Head pose: this is what makes the camera follow the headset.
             if (hdev.isValid)
@@ -202,8 +238,7 @@ namespace Fortgila
                 }
                 if (a && b)
                 {
-                    if (!floorOrigin && hp.y < 1.2f) hp.y += 1.5f; // device-origin fallback: lift eyes to standing height
-                    head.localPosition = hp;
+                    head.localPosition = hp + off;
                     head.localRotation = hr;
                     headTracked = true;
                 }
@@ -226,8 +261,8 @@ namespace Fortgila
             }
             left.tracked = lp; right.tracked = rp;
             leftTracked = ldev.isValid; rightTracked = rdev.isValid;
-            if (lp) { left.anchor.localPosition = lpPos; left.anchor.localRotation = lpRot; }
-            if (rp) { right.anchor.localPosition = rpPos; right.anchor.localRotation = rpRot; }
+            if (lp) { left.anchor.localPosition = lpPos + off; left.anchor.localRotation = lpRot; }
+            if (rp) { right.anchor.localPosition = rpPos + off; right.anchor.localRotation = rpRot; }
             ReadButtons(ldev, left, lp);
             ReadButtons(rdev, right, rp);
             left.axis = Vector2.zero; right.axis = Vector2.zero;
@@ -237,13 +272,19 @@ namespace Fortgila
 
         void ReadButtons(InputDevice dev, Hand h, bool valid)
         {
-            if (!dev.isValid) { h.trigger = h.grip = h.menuHeld = false; return; }
+            if (!dev.isValid || !valid)
+            {
+                h.trigger = h.grip = h.menuHeld = h.primary = h.secondary = false;
+                h.triggerAxis = h.gripAxis = 0f;
+                return;
+            }
             dev.TryGetFeatureValue(CommonUsages.triggerButton, out bool t);
             dev.TryGetFeatureValue(CommonUsages.gripButton, out bool g);
             dev.TryGetFeatureValue(CommonUsages.primaryButton, out bool pb);
             dev.TryGetFeatureValue(CommonUsages.secondaryButton, out bool sb);
             dev.TryGetFeatureValue(CommonUsages.menuButton, out bool mb);
-            if (!valid) { h.trigger = h.grip = h.menuHeld = false; return; }
+            bool hasT = dev.TryGetFeatureValue(CommonUsages.trigger, out float ta);
+            bool hasG = dev.TryGetFeatureValue(CommonUsages.grip, out float ga);
             if (t && !h.trigger) h.triggerDown = true;
             if (g && !h.grip) h.gripDown = true;
             if (pb && !h.primaryDownRaw) h.primaryDown = true;
@@ -251,6 +292,9 @@ namespace Fortgila
             if (mb && !h.menuHeld) h.menuDown = true;
             h.primaryDownRaw = pb; h.secondaryDownRaw = sb;
             h.trigger = t; h.grip = g; h.menuHeld = mb;
+            h.primary = pb; h.secondary = sb;
+            h.triggerAxis = t ? (hasT && ta > 0.05f ? Mathf.Clamp01(ta) : 1f) : 0f;
+            h.gripAxis = g ? (hasG && ga > 0.05f ? Mathf.Clamp01(ga) : 1f) : 0f;
         }
 
         void TickDesktop(float dt)
@@ -288,15 +332,60 @@ namespace Fortgila
             right.gripDown = Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.K);
             right.primaryDown = Input.GetKeyDown(KeyCode.E);
             right.secondaryDown = Input.GetKeyDown(KeyCode.F);
+            right.primary = Input.GetKey(KeyCode.E);
+            right.secondary = Input.GetKey(KeyCode.F);
+            right.triggerAxis = right.trigger ? 1f : 0f;
+            right.gripAxis = right.grip ? 1f : 0f;
             left.trigger = Input.GetKey(KeyCode.LeftShift);
             left.grip = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.L);
             left.triggerDown = Input.GetKeyDown(KeyCode.LeftShift);
             left.gripDown = Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.L);
             left.primaryDown = Input.GetKeyDown(KeyCode.Q);
             left.secondaryDown = Input.GetKeyDown(KeyCode.R);
+            left.primary = Input.GetKey(KeyCode.Q);
+            left.secondary = Input.GetKey(KeyCode.R);
             left.menuDown = Input.GetKeyDown(KeyCode.T);
             left.menuHeld = Input.GetKey(KeyCode.T);
+            left.triggerAxis = left.trigger ? 1f : 0f;
+            left.gripAxis = left.grip ? 1f : 0f;
             if (Input.GetKeyDown(KeyCode.Escape)) Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
+        }
+
+        // Controller input -> smooth finger curls:
+        //   trigger -> index finger, grip -> middle/ring/little, secondary button -> curl,
+        //   primary button (and grip) -> thumb.  Smooth so fingers never snap.
+        void UpdateFingers(Hand h, float dt)
+        {
+            float t = Mathf.Clamp01(h.triggerAxis);
+            float g = Mathf.Clamp01(h.gripAxis);
+            float idx = Mathf.Clamp01(0.15f + Mathf.Max(t * 0.85f, g * 0.50f));
+            float mid = Mathf.Clamp01(0.22f + g * 0.66f + (h.secondary ? 0.22f : 0f));
+            float rng = Mathf.Clamp01(0.24f + g * 0.64f + (h.secondary ? 0.22f : 0f));
+            float lit = Mathf.Clamp01(0.26f + g * 0.62f + (h.secondary ? 0.18f : 0f));
+            float thb = Mathf.Clamp01(0.16f + g * 0.42f + (h.primary ? 0.52f : 0f));
+            float[] want = { idx, mid, rng, lit, thb };
+            float k = 1f - Mathf.Exp(-12f * Mathf.Max(0f, dt));
+            for (int i = 0; i < 5; i++) h.curl[i] = Mathf.Lerp(h.curl[i], want[i], k);
+        }
+
+        void UpdateFirstPerson(float dt)
+        {
+            if (fpModel == null) return;
+            var gm = GameManager.I;
+            bool show;
+            if (gm == null) show = false;
+            else
+            {
+                bool playing = gm.state == GameState.Playing;
+                bool alive = gm.player == null || gm.player.alive;
+                if (desktop) show = playing && alive;
+                else show = gm.state == GameState.Menu || gm.state == GameState.Queued || (playing && alive);
+            }
+            if (fpModel.gameObject.activeSelf != show) fpModel.gameObject.SetActive(show);
+            if (!show) return;
+            fpModel.UpdateFirstPerson(cam.transform.position, cam.transform.rotation,
+                left.anchor.position, left.anchor.rotation, right.anchor.position, right.anchor.rotation,
+                left.curl, right.curl, dt);
         }
 
         void UpdateVelocity(float dt, Hand h)
