@@ -1,0 +1,225 @@
+# Fortgila — VR Battle Royale
+
+Gorilla Tag-style arm-powered movement meets Fortnite-style battle royale:
+30 players drop on one large island, loot weapons and materials, build walls,
+floors, ramps and roofs, and fight through a shrinking storm. Built for the
+**Meta Quest 3S** (standalone Android), with a Windows desktop build used for
+development and automated testing.
+
+Live checklist, test results and known bugs: [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+
+## What is in this folder
+
+| Path | Contents |
+|------|----------|
+| `Assets/Fortgila/Scripts/` | All game code (C#): movement, weapons, building, inventory, loot, island, storm, UI, voice, networking |
+| `Assets/Fortgila/Editor/FortgilaBuild.cs` | Editor setup, main-scene generator, Windows and Android builds |
+| `Assets/Fortgila/Scenes/Main.unity` | The only scene; everything else is built at runtime by `GameManager` |
+| `Assets/Fortgila/Resources/Shaders/` | Holder materials that keep URP shaders in the player build |
+| `Assets/XR/`, `Assets/Settings/` | OpenXR settings (Meta Quest Support, Touch controllers) and URP mobile pipeline |
+| `Server/` | Authoritative Node.js WebSocket server, protocol doc and tests |
+| `Tools/client-smoke.sh` | Runs the Windows test build against the local server |
+| `Tools/screenshot.ps1` | Starts the Windows player and saves a screenshot (optional log marker wait) |
+| `Builds/` | Build output (Windows test player, Android APK) |
+
+## Technology
+
+- **Unity 6000.0.85f2** (Unity 6 LTS), Universal Render Pipeline (URP 17.0.4).
+- **OpenXR** via XR Plug-in Management (`com.unity.xr.openxr` 1.14.3) with the
+  **Meta Quest Support** feature and **Oculus Touch Controller Profile**.
+  No Meta XR SDK is required; hand and controller input is read through
+  `UnityEngine.XR.InputDevices`.
+- **Networking**: dedicated authoritative Node.js server (`ws` only), JSON over
+  WebSocket. Protocol: [Server/PROTOCOL.md](Server/PROTOCOL.md).
+- **Voice**: push-to-talk, PCM16 16 kHz, 40 ms binary frames relayed by the server.
+- World, weapons, buildings, UI, effects and sound are generated from code at
+  runtime, so the project has no external art or audio assets.
+
+## Requirements
+
+1. **Unity 6000.0.85f2** with modules: *Android Build Support* (includes Android
+   SDK & NDK Tools, OpenJDK). In Unity Hub: Installs → Add modules.
+2. **Node.js 20+** for the server (tested on Node 24).
+3. A **Meta Quest 3S** in Developer Mode, connected over Wi-Fi (or USB with ADB)
+   to install the APK. Developer Mode is enabled in the Meta Horizon phone app:
+   headset → Settings → Developer.
+
+## 1. Play standalone on the Quest (no PC needed)
+
+The match server is built into the app (`Assets/Fortgila/Scripts/Net/LocalServer.cs`).
+On the headset the SERVER row shows **STANDALONE (this device)** by default and
+**PLAY** starts a full 30-player match with bots inside the headset. No PC, no
+network and no server process are needed.
+
+### Optional: online play through the PC server
+
+```bash
+cd Fortgila/Server
+npm install
+npm start            # ws://0.0.0.0:7777, health check: http://127.0.0.1:7777/health
+```
+
+Environment variables: `PORT` (7777), `MAX_PLAYERS` (30), `BOT_FILL` (30, bots
+fill empty slots so every match has 30 players), `LOBBY_COUNTDOWN_MS` (8000),
+`STORM_SPEED` (1; >1 shortens storm phases for tests).
+
+To join a PC server from the headset: press **CHANGE** next to SERVER and enter
+`ws://<PC-LAN-IP>:7777` (same Wi-Fi, port 7777 allowed in the PC firewall).
+Enter `local` (or just press **CHANGE** and type `standalone`) to go back to
+offline play. For internet play, run the server on a host with a public
+address and use `ws://` or a TLS proxy with `wss://`.
+
+## 2. Open and build in Unity
+
+Open the `Fortgila` folder in Unity 6000.0.85f2. Menu **Fortgila**:
+
+1. **Setup Project** — layers, URP asset, player settings (IL2CPP, ARM64,
+   min SDK 29, Vulkan + GLES3), OpenXR loader, Meta Quest Support + Touch
+   profile, main scene and shader holders.
+2. **Build Android APK** → `Builds/Android/Fortgila.apk`.
+3. **Build Windows Test Player** → `Builds/Windows/Fortgila.exe`.
+
+Batch mode (no editor window):
+
+```bash
+UNITY="/c/Program Files/Unity/Hub/Editor/6000.0.85f2/Editor/Unity.exe"
+PROJ="$(pwd)/Fortgila"
+"$UNITY" -batchmode -quit -projectPath "$PROJ" -logFile "$PROJ/Logs/winbuild.log" \
+  -executeMethod Fortgila.EditorTools.FortgilaBuild.SetupAndBuildWindowsBatch
+"$UNITY" -batchmode -quit -projectPath "$PROJ" -logFile "$PROJ/Logs/androidbuild.log" \
+  -executeMethod Fortgila.EditorTools.FortgilaBuild.SetupAndBuildAndroidBatch
+```
+
+(Adjust `UNITY` to your editor install path.)
+
+## Install or update from GitHub (no cable)
+
+The main menu has an **UPDATE · GITHUB** button. It opens the GitHub release
+page in the headset browser:
+
+- Release page: `https://github.com/jkdka926-glitch/fortgila/releases/latest`
+- Direct APK: `https://github.com/jkdka926-glitch/fortgila/releases/latest/download/Fortgila.apk`
+
+On the Quest: open the link (or press **UPDATE · GITHUB** in the game), download
+`Fortgila.apk`, open it from the browser downloads / Files app and confirm the
+install. Allow "install unknown apps" for the browser the first time.
+
+To publish a new version after a change: build the APK, then run
+
+```bash
+bash Fortgila/Tools/publish-release.sh            # tag v<date>-<time>
+bash Fortgila/Tools/publish-release.sh v1.1 "Notes"
+```
+
+It commits and pushes the source to the public repository and uploads
+`Builds/Android/Fortgila.apk` as a release asset (it uses the GitHub login
+stored in the Windows git credential manager).
+
+## 3. Install on the Quest 3S (USB cable, optional)
+
+1. Start the server on a PC in the same Wi-Fi network; find its IP (`ipconfig`).
+2. Connect the headset by USB and run:
+   `Server/../<Android SDK>/platform-tools/adb.exe install -r Builds/Android/Fortgila.apk`
+   (or copy the APK to the headset and open it from the file manager).
+3. Start **Fortgila** from *Unknown Sources* in the app library.
+4. Press **PLAY**. The match runs on the headset itself: a short countdown
+   starts, then a 30-player match (you + 29 bots) starts on the island. For
+   online play with the PC server, press **CHANGE** next to SERVER first and
+   enter `ws://<PC-IP>:7777`.
+
+## Controls (Quest Touch controllers)
+
+| Action | Input |
+|--------|-------|
+| Move | Push or swing your hands against the ground, walls and trees (no joystick walking) |
+| Climb | Put a hand on a surface and pull yourself up |
+| Jump | Push off the ground with a fast downward/outward arm motion |
+| Fire | Right trigger (hold for automatic weapons) |
+| Reload | Left hand to the magazine, press **grip** to eject it, press **grip** at the mag well to insert a new one, then hold **grip** at the bolt and pull your left hand back to rack it |
+| Pick up loot | **Grip** with a hand near a glowing loot beacon |
+| Build mode | Left hand **Y** button opens the build palette (wall / floor / ramp / roof and wood / brick / metal) |
+| Place / rotate / edit | In build mode: right **trigger** place, right **grip** rotate 90°, right **A** edit your wall (door, window, clear) |
+| Break structures | Punch a structure with a fast hand motion (or shoot it) |
+| Backpack | Left hand **X** button |
+| Voice | Hold left **trigger** in a match (push to talk) |
+| UI | Point your right hand at a panel and press **trigger** |
+
+## Desktop test build (no headset)
+
+The Windows player falls back to a desktop rig when no VR runtime is present:
+
+- Mouse: look. **W/A/S/D** are not used for walking (movement is arm-powered).
+- Hold **left mouse** or **right mouse** and move the mouse to sweep the right
+  hand; hold **Shift/Ctrl** to sweep the left hand. Sweep hands on the ground
+  while moving to push yourself forward.
+- **Left mouse / J**: fire (trigger). **Right mouse / K**: grip.
+  **E**: primary (A). **F**: secondary. **Q / R**: left primary / secondary.
+  **T**: menu. **Esc**: release/lock the mouse.
+- Automated smoke test: `bash Fortgila/Tools/client-smoke.sh 25`
+  (starts the server if needed, runs `Fortgila.exe -fortgilaTest`, prints
+  `[FortgilaTest]` markers). Add `CLIENT_ARGS="-fortgilaTest -fortgilaScript"`
+  to also run `AutoPilot`, which fires, loots, builds and destroys a wall
+  through the real network path and logs `[FortgilaScript]` markers.
+
+## How the systems work
+
+- **Movement** (`GorillaPlayer.cs`): the rig root is a kinematic sphere moved
+  by velocity. Each hand sphere that touches the world layer adds its velocity;
+  the average hand velocity (scaled by *arm swing power* in Settings) becomes
+  the player velocity. Collision uses a sphere cast with wall sliding. Water
+  pushes the player up so you float. Climbing is arm movement while in contact.
+- **Weapons** (`WeaponController.cs`, `WeaponCatalog.cs`): procedural models;
+  hitscan shots go to the server, which validates weapon ownership, cooldown,
+  ammo and range, then ray-casts player capsules for damage and headshots.
+  Reloading is a physical 3-step gesture with the left hand.
+- **Building** (`BuildSystem.cs`, `BuildPiece.cs`): 3 m grid snapping, ghost
+  preview, instant local prediction replaced by the server's piece, 90° rotation,
+  door/window edits, health per material, salvage on destroy.
+- **Inventory** (`Inventory.cs`, `UIManager.cs`): server-authoritative counts
+  for 5 weapon slots, 4 ammo types, 3 healing items and 3 building materials.
+- **Island** (`Island.cs`): height-field island with mountains, lakes, a river,
+  beaches, six towns with enterable/ruined buildings, forest clusters, watch
+  towers, a pier and hidden cabins. Terrain and scenery are combined into 16
+  chunk meshes with one collider each to keep draw calls low.
+- **Storm** (`Server/src/storm.js`, `GameManager.UpdateStorm`): five phases; the
+  server shrinks the circle and applies DPS outside it; the client renders the
+  wall and HUD timer from snapshots.
+- **Networking** (`NetClient.cs`, `GameManager.cs`, `RemotePlayers.cs`): client
+  sends input at 15 Hz, server sends snapshots at 10 Hz; remote players are
+  interpolated. `LocalServer.cs` is an in-app copy of the authoritative server
+  (same JSON protocol, same rules; `NetClient` just uses the URL `local`), so
+  the headset plays standalone, and the Node.js server in `Server/` is used
+  only for online play.
+- **Coordinates**: the server simulates a flat plane (y = 0 is the ground).
+  The client sends positions as height above terrain and lifts snapshot/build
+  positions back onto the island (`Island.ToFlat` / `FromFlat`), so hits,
+  shots and building work the same on hills and mountains.
+
+## Server tests
+
+```bash
+cd Fortgila/Server && npm test
+```
+
+Covers connection, matchmaking, 30-player start, input sanitizing, snapshots,
+shooting, damage, eliminations, victory, loot, healing, building, storm, bots,
+voice relay, disconnects and `/health`.
+
+## Known limits
+
+- No real Quest 3S device was available on the build machine: on-device frame
+  rate, hand tracking, reload gestures, UI ray clicks and voice chat are not
+  yet verified on hardware. The desktop test build exercises the network,
+  inventory, weapon, loot and building code paths.
+- The game is not code-signed and has no store listing; install it via ADB or
+  the file manager in Developer Mode.
+- One island map. Standalone matches are you + 29 bots; the PC server is one lobby
+  at a time (humans + bots to 30).
+- Voice chat is push-to-talk with raw PCM and only works in online matches (the
+  in-app standalone server is single player, so voice is off there); on LAN it
+  works, but on high-latency internet connections it uses roughly 32 kbps per
+  speaker and has no jitter buffer.
+- Bots move on a flat 2D plane (no climbing/vertical aim) and have no models
+  beyond simple capsule avatars.
+- Meta XR SDK specific features (hand tracking, passthrough, haptics) are not
+  used; the game uses OpenXR + Touch controllers only.
