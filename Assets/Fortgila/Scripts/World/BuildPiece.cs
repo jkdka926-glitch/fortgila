@@ -90,13 +90,14 @@ namespace Fortgila
             SetHp(h);
         }
 
+        // Light tints only: the colour comes from the PBR texture maps.
         public static Color BaseColor(string m)
         {
             switch (m)
             {
-                case "brick": return new Color(0.62f, 0.29f, 0.20f);
-                case "metal": return new Color(0.52f, 0.56f, 0.62f);
-                default: return new Color(0.56f, 0.39f, 0.21f);
+                case "brick": return new Color(0.96f, 0.84f, 0.80f);
+                case "metal": return new Color(0.86f, 0.88f, 0.92f);
+                default: return new Color(0.95f, 0.88f, 0.80f);
             }
         }
 
@@ -114,10 +115,9 @@ namespace Fortgila
         {
             if (!matCache.TryGetValue(m, out var mat) || mat == null)
             {
-                mat = new Material(Shaders.Find("Universal Render Pipeline/Lit")) { name = "Build_" + m };
-                mat.SetFloat("_Metallic", m == "metal" ? 0.55f : 0f);
-                mat.SetFloat("_Smoothness", m == "metal" ? 0.55f : 0.18f);
-                mat.SetColor("_BaseColor", BaseColor(m));
+                string kind = m == "metal" ? "metal" : m == "brick" ? "brick" : "wood";
+                mat = new Material(TexGen.Get(kind)) { name = "Build_" + m };
+                mat.SetColor("_BaseColor", Color.white);
                 matCache[m] = mat;
             }
             return mat;

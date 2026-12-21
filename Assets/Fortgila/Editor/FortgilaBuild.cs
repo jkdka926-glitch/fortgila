@@ -106,11 +106,13 @@ namespace Fortgila.EditorTools
 
             // Tune the URP asset for standalone VR: shadows on, short shadow distance, no HDR.
             var so = new SerializedObject(rp);
-            SetFloat(so, "m_ShadowDistance", 70f);
+            SetFloat(so, "m_ShadowDistance", 60f);
             SetFloat(so, "m_ShadowCascadeCount", 1f);
             SetFloat(so, "m_SupportsHDR", 0f);
             SetFloat(so, "m_MSAA", 2f);
             SetFloat(so, "m_RenderScale", 1f);
+            SetFloat(so, "m_SoftShadowsSupported", 1f);
+            SetFloat(so, "m_MainLightShadowmapResolution", 2048f);
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(rp);
 
@@ -118,10 +120,21 @@ namespace Fortgila.EditorTools
             // Shaders" compiles every variant (hundreds of thousands), so instead keep
             // one holder material per shader in Resources: the shader is then in the
             // build with only the variants the project needs.
+            // The runtime creates PBR materials (albedo + normal + metallic/smoothness map,
+            // opaque and transparent). Unity strips shader variants that no asset uses, so
+            // the holder materials carry those textures + keywords to keep the variants in
+            // the build. Without them the maps are ignored and every surface renders as a mirror.
             Directory.CreateDirectory("Assets/Fortgila/Resources/Shaders");
-            MakeShaderHolder("Assets/Fortgila/Resources/Shaders/Lit.mat", "Universal Render Pipeline/Lit");
-            MakeShaderHolder("Assets/Fortgila/Resources/Shaders/Unlit.mat", "Universal Render Pipeline/Unlit");
-            MakeShaderHolder("Assets/Fortgila/Resources/Shaders/Sky.mat", "Skybox/Procedural");
+            string albedoP = WriteHolderTex("HolderAlbedo", new Color32(200, 200, 200, 255), TextureImporterType.Default);
+            string normalP = WriteHolderTex("HolderNormal", new Color32(128, 128, 255, 255), TextureImporterType.NormalMap);
+            string maskP = WriteHolderTex("HolderMask", new Color32(0, 0, 0, 255), TextureImporterType.Default);
+            var albedoTex = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoP);
+            var normalTex = AssetDatabase.LoadAssetAtPath<Texture2D>(normalP);
+            var maskTex = AssetDatabase.LoadAssetAtPath<Texture2D>(maskP);
+            MakeShaderHolder("Assets/Fortgila/Resources/Shaders/Lit.mat", "Universal Render Pipeline/Lit", albedoTex, normalTex, maskTex, false);
+            MakeShaderHolder("Assets/Fortgila/Resources/Shaders/LitTransparent.mat", "Universal Render Pipeline/Lit", albedoTex, normalTex, maskTex, true);
+            MakeShaderHolder("Assets/Fortgila/Resources/Shaders/Unlit.mat", "Universal Render Pipeline/Unlit", null, null, null, false);
+            MakeShaderHolder("Assets/Fortgila/Resources/Shaders/Sky.mat", "Skybox/Procedural", null, null, null, false);
 
             // Undo any earlier always-included URP/skybox entries.
             var gsAssets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
@@ -144,18 +157,68 @@ namespace Fortgila.EditorTools
             }
         }
 
-        static void MakeShaderHolder(string path, string shaderName)
+        static string WriteHolderTex(string name, Color32 color, TextureImporterType type)
+        {
+            string path = "Assets/Fortgila/Resources/Shaders/" + name + ".png";
+            bool created = false;
+            if (!File.Exists(path))
+            {
+                var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+                var px = new Color32[16];
+                for (int i = 0; i < px.Length; i++) px[i] = color;
+                tex.SetPixels32(px);
+                tex.Apply();
+                File.WriteAllBytes(path, tex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tex);
+                created = true;
+            }
+            if (created)
+            {
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (imp != null)
+                {
+                    imp.textureType = type;
+                    imp.mipmapEnabled = false;
+                    imp.sRGBTexture = type != TextureImporterType.NormalMap;
+                    imp.SaveAndReimport();
+                }
+            }
+            return path;
+        }
+
+        static void MakeShaderHolder(string path, string shaderName, Texture2D albedo, Texture2D normal, Texture2D mask, bool transparent)
         {
             var sh = Shader.Find(shaderName);
             if (sh == null) { Debug.LogWarning("[FortgilaBuild] shader not found: " + shaderName); return; }
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (mat == null)
+            bool isNew = mat == null;
+            if (isNew) mat = new Material(sh);
+            if (mat.shader != sh) mat.shader = sh;
+            bool changed = isNew || mat.shader != sh;
+            if (albedo != null)
             {
-                mat = new Material(sh);
-                AssetDatabase.CreateAsset(mat, path);
-                Debug.Log("[FortgilaBuild] shader holder created: " + path + " (" + shaderName + ")");
+                if (mat.GetTexture("_BaseMap") != albedo) { mat.SetTexture("_BaseMap", albedo); changed = true; }
+                if (mat.GetTexture("_BumpMap") != normal) { mat.SetTexture("_BumpMap", normal); changed = true; }
+                if (mat.GetTexture("_MetallicGlossMap") != mask) { mat.SetTexture("_MetallicGlossMap", mask); changed = true; }
+                if (!mat.IsKeywordEnabled("_NORMALMAP")) { mat.EnableKeyword("_NORMALMAP"); changed = true; }
+                if (!mat.IsKeywordEnabled("_METALLICSPECGLOSSMAP")) { mat.EnableKeyword("_METALLICSPECGLOSSMAP"); changed = true; }
             }
-            else if (mat.shader != sh) { mat.shader = sh; EditorUtility.SetDirty(mat); }
+            if (transparent)
+            {
+                if (mat.GetFloat("_Surface") != 1f) { mat.SetFloat("_Surface", 1f); changed = true; }
+                if (!mat.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT")) { mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); changed = true; }
+                mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                mat.SetFloat("_ZWrite", 0f);
+                mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            }
+            if (isNew) AssetDatabase.CreateAsset(mat, path);
+            if (changed)
+            {
+                EditorUtility.SetDirty(mat);
+                Debug.Log("[FortgilaBuild] shader holder updated: " + path + " (" + shaderName + (albedo != null ? ", PBR variants" : "") + (transparent ? ", transparent" : "") + ")");
+            }
         }
 
         static void SetFloat(SerializedObject so, string prop, float v)
@@ -229,7 +292,7 @@ namespace Fortgila.EditorTools
                 var openxr = OpenXRSettings.GetSettingsForBuildTargetGroup(group);
                 if (openxr == null) { Debug.LogError("[FortgilaBuild] OpenXR settings missing for " + group); return; }
                 string[] want = group == BuildTargetGroup.Android
-                    ? new[] { "com.unity.openxr.feature.metaquest", "com.unity.openxr.feature.input.oculustouch" }
+                    ? new[] { "com.unity.openxr.feature.metaquest", "com.unity.openxr.feature.input.oculustouch", "com.unity.openxr.feature.input.metaquestplus" }
                     : new[] { "com.unity.openxr.feature.input.oculustouch" };
 
                 foreach (var id in want)
@@ -278,6 +341,25 @@ namespace Fortgila.EditorTools
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             Debug.Log("[FortgilaBuild] Main scene created at " + ScenePath);
+        }
+
+        // Saves the generated PBR texture maps to Logs/textures for inspection.
+        public static void DumpTextures()
+        {
+            Directory.CreateDirectory("Logs/textures");
+            string[] kinds = { "sand", "grass", "rock", "snow", "dirt", "bark", "foliage", "foliage2", "plaster", "shingles", "trim", "brick", "wood", "metal", "glass", "road", "concrete", "water" };
+            foreach (var k in kinds)
+            {
+                var mat = global::Fortgila.TexGen.Get(k);
+                foreach (var prop in new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap" })
+                {
+                    var tex = mat.GetTexture(prop) as Texture2D;
+                    if (tex == null) continue;
+                    File.WriteAllBytes("Logs/textures/" + k + prop + ".png", tex.EncodeToPNG());
+                }
+            }
+            Debug.Log("[FortgilaBuild] textures dumped to Logs/textures");
+            EditorApplication.Exit(0);
         }
 
         // ------------------------------------------------------------ builds

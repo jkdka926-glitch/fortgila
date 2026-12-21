@@ -92,6 +92,28 @@ PROJ="$(pwd)/Fortgila"
 
 (Adjust `UNITY` to your editor install path.)
 
+## Graphics and XR notes (session 4)
+
+- World surfaces use PBR materials built at startup by `TexGen.cs` (128 px
+  albedo + normal map from height + metallic/smoothness map): grass, sand,
+  rock, snow, dirt, bark, foliage, plaster, shingles, trim, brick, wood,
+  metal, glass, asphalt, concrete, water. Textures are cached per material.
+- Buildings have foundations, plank floors, real door/window openings with
+  frames and glass, brick or plaster walls, shingle gable roofs, chimneys and
+  porches. Towns have asphalt cross roads, crates, barrels and stone blocks.
+- Sun: warm directional light with soft shadows; ambient trilight, fog and a
+  generated sky cubemap for reflections. Terrain meshes do not cast shadows
+  (avoids shadow acne); props do.
+- The PBR shader variants are kept in the Android build by textured holder
+  materials in `Resources/Shaders` (`FortgilaBuild.SetupURP`). Without them
+  every textured surface turns into a mirror in the built player.
+- XR: the camera follows the OpenXR head pose every frame in `VRRig.TickXR`.
+  The menu shows a status line (`XR: ACTIVE HEAD: OK LEFT: OK RIGHT: OK · FPS`).
+- Test helpers: `-fortgilaSpawn x,z,yaw` moves the viewpoint;
+  `-fortgilaFlatMats` paints terrain biomes in flat colours; `Tools/crop.ps1`,
+  `Tools/shrink.ps1` prepare screenshots for review; `DumpTextures` (editor
+  batch method) writes the generated maps to `Logs/textures`.
+
 ## Install or update from GitHub (no cable)
 
 The main menu has an **UPDATE · GITHUB** button. It opens the GitHub release

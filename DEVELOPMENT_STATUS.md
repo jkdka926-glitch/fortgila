@@ -1,18 +1,82 @@
 # Fortgila — Development Status
 
-Last updated: 2026-12-21 (session 3)
+Last updated: 2026-12-21 (session 4)
 
 ## Overall progress
 
-**~78%** — The game is now **standalone on the Quest 3S**: the match server
-runs inside the app, so the headset needs no PC and no internet. The in-app
-server was tested on Windows with the game's own network code (no server
-process running): connect → matchmaking → 30-player match → shoot → loot →
-build → edit → destroy → weapon pickup → heal → drop → death → spectate →
-results screen. The online PC-server mode was re-tested and still passes.
-The APK was rebuilt. **Not verified:** anything that needs a real Quest 3S
-(arm-swing feel, climbing, reload gesture, controller UI clicks, microphone
-voice, on-device frame rate).
+**~85%** — Session 4 fixed the VR loading/tracking bug and rebuilt the look
+of the island (PBR textures, normal maps, detailed buildings, lighting).
+**Still not verified on a real Quest 3S:** the head-tracking fix, controller
+clicks, arm-swing feel, climbing, reload gesture, microphone voice and
+on-device FPS. Everything testable on this PC (Windows build, standalone E2E,
+Android build, APK manifest) passes.
+
+## Session 4 — VR loading fix + realism overhaul
+
+### Priority 1: why the headset stayed "floating in the menu"
+Found by reading the code (cannot be seen on desktop because the desktop rig
+uses mouse look):
+
+- [!] **Head pose was never applied in XR.** `VRRig.TickXR()` read the two hand
+devices but never read the head device and never moved the camera. There was
+no TrackedPoseDriver either. On the headset the camera stayed at the rig
+origin (ground level) with no head tracking, so the menu could not be used
+and Play could not start. -> Fixed in `VRRig.cs`: the camera now follows the
+OpenXR head pose (`centerEyePosition/Rotation`) every frame, with floor-origin
+setup and a device-origin height fallback.
+- [x] **Controller discovery hardened**: hands are found by device
+characteristics (Right/Left Controller | HeldInHand) with an XRNode fallback;
+Quest Touch Plus controller profile enabled for Android in OpenXR.
+- [x] **Head-gaze UI fallback**: if the right controller is not tracked the
+menu pointer comes from the head, and either trigger clicks.
+- [x] **Diagnostics on screen**: menu bottom line shows `XR: ACTIVE  HEAD: OK
+LEFT: OK  RIGHT: OK  ·  <n> FPS` (and logs `[FortgilaXR]` lines every 3 s).
+- [x] **Menu flow re-checked on Windows**: Play -> queued 3 s -> match starts
+with 30 players and the player stands on the terrain (E2E below).
+- [ ] Verify head tracking, controller clicks and Play on the real headset
+(blocked: no Quest attached to this PC).
+
+### Priority 2: graphics realism overhaul (done, reviewed on screenshots)
+- [x] `TexGen.cs`: 18 procedural PBR surfaces generated on device (128x128
+  albedo + normal map from height + metallic/smoothness map): grass, sand,
+  rock, snow, dirt, bark, foliage x2, plaster, shingles, trim, brick, wood,
+  metal, glass, asphalt road, concrete, water.
+- [x] URP Lit PBR materials with base map, normal map, metallic map, roughness
+  per surface; glass and water transparent; metal metallic + rust patches;
+  reflection cubemap generated from the sky gradient.
+- [x] Bug found: Unity stripped the normal-map/metallic-map shader variants in
+  the built player, so every textured surface rendered as a mirror (washed
+  out ground, plastic look). Fixed by textured holder materials in
+  `Resources/Shaders` (`FortgilaBuild.SetupURP`).
+- [x] Bug found: terrain meshes cast shadows and self-shadowed the whole
+  ground (shadow acne, ground only got blue ambient). Fixed by splitting each
+  chunk into a no-shadow-cast terrain mesh and a shadow-casting props mesh.
+- [x] Bug found: interior wood floor was below the concrete plinth. Fixed.
+- [x] World-projected UVs in `MeshBuilder` (constant texel density), smooth
+  terrain vertex normals, smooth radial foliage normals, displaced rock and
+  foliage blobs.
+- [x] Buildings rebuilt: concrete plinth, plank floor, doors ajar in real door
+  openings, framed glass windows, brick or plaster walls per building, gable
+  shingle roofs with overhang/ridge, timber gables and barge boards, chimney,
+  porch. Towers, dock, crates, barrels and stone blocks added to towns, town
+  cross roads with asphalt.
+- [x] Lighting: warm directional sun with soft shadows (2048 map, 60 m,
+  1 cascade), trilight ambient, skybox, fog, sky reflection cubemap.
+- [ ] Not done: post-processing bloom/lens glare, baked lightmaps, reflection
+  probes, SSAO, LOD groups (see Priority 3 notes below).
+
+### Priority 3: performance notes
+- [x] Textures 128 px + mips (~5 MB total), shared materials (one per
+  surface), merged 4x4 chunk meshes, terrain does not cast shadows, single
+  shadow cascade, no HDR, no additional lights, MSAA 2x.
+- [x] World generation time on this PC: 0.33 s (texture + mesh build).
+- [/] Frame rate on this PC desktop build: 72 FPS cap shown in menu; real
+  Quest 3S FPS not measured (no headset).
+- [ ] Object pooling: loot/props already pooled or merged; no new pooling
+  added this session.
+- [ ] LOD / occlusion culling: not added; geometry is merged per chunk so
+  Unity frustum-culls whole chunks.
+
 
 ## Deliverables
 
@@ -27,8 +91,10 @@ voice, on-device frame rate).
 
 ## Current task
 
-Standalone mode is done and tested on Windows. Next work is on-device
-verification on a Quest 3S and polish (see Next steps).
+Session 4 is built and published (GitHub release v1.1.0). Next: install on the
+Quest 3S and verify head tracking, menu clicks, spawning on the ground, arm
+movement and on-device FPS. The menu bottom line shows the XR status and FPS
+(`XR: ACTIVE  HEAD: OK  LEFT: OK  RIGHT: OK  ·  <n> FPS`).
 
 ## Master checklist
 
@@ -147,8 +213,13 @@ Legend: `[ ]` not started, `[/]` in progress / partly tested, `[x]` completed an
 - [x] Screenshot review: main menu, in-match HUD, results screen (standalone)
 - [ ] On-device test on Quest 3S
 
-### APK building
-- [x] `Fortgila/Builds/Android/Fortgila.apk` rebuilt from current source (this session)
+### APK building and distribution
+- [x] `Fortgila/Builds/Android/Fortgila.apk` rebuilt from current source (includes the **UPDATE · GITHUB** menu button)
+- [x] Source published to public repo `https://github.com/jkdka926-glitch/fortgila`
+- [x] Release `v1.0.0` with asset `Fortgila.apk` (32,300,243 bytes); download checked without login: HTTP 200, same size
+- [x] Menu button **UPDATE · GITHUB** opens `https://github.com/jkdka926-glitch/fortgila/releases/latest` in the browser (button seen in Windows menu screenshot; opening on the headset not tested)
+- [x] `Tools/publish-release.sh` — one command to commit, push and upload a new APK release
+- [ ] Download + install from the GitHub link inside the Quest browser (needs the headset)
 
 ## Completed features (tested)
 
@@ -166,6 +237,13 @@ Legend: `[ ]` not started, `[/]` in progress / partly tested, `[x]` completed an
 
 **Online run (PC Node server), all markers OK**, including `USE OK item=bandage items 1→0 hp=94`.
 
+**Session 4 checks (after the XR + graphics changes):**
+- Unity compile + Windows build: OK (0 errors). Android build: OK (0 errors), APK 32,697,627 bytes, sha256 `9d3426291c4ffc40…`, ARM64, SDK 29/36, VR category + headtracking + OpenXR permissions present.
+- Standalone E2E on Windows: all steps OK again (`FIRE OK 36→35`, `LOOT OK brick`, `BUILD OK`, `EDIT OK edit=door hp=188`, `BUILD_DESTROY OK hits=4`, `WEAPON_PICKUP OK ar`, `HEAL_PICKUP OK bandage`, `USE OK`, `DROP OK`, `AUTOPILOT_DONE`), no exceptions.
+- World generated in 0.33 s (textures + meshes) on this PC. Menu shows `72 FPS` cap and the XR status line.
+- Screenshots reviewed: menu (beach, grass and rock hill, village), town street (brick hall with framed glass windows, wooden door, concrete plinth, asphalt road, dirt ground, trees), interior (brick walls, plank floor), flat-colour diagnostic views.
+- Not tested on the Quest 3S: head tracking, controller buttons, Play click, spawn height, arm movement, on-device FPS.
+
 ## Known bugs / risks
 
 - Everything VR-hardware-specific is untested: hand tracking input on Quest, reload
@@ -182,6 +260,10 @@ Legend: `[ ]` not started, `[/]` in progress / partly tested, `[x]` completed an
 - In-app server ignores the shared storm phases under `-fortgilaFastStorm` only (test flag).
 - Recovery from a lost connection in online mode returns to the menu and reconnects; not separately tested.
 - APK is signed with the Unity debug keystore; for distribution configure your own keystore.
+- Terrain does not cast shadows (prevents self-shadowing of the ground); hills do not shadow valleys.
+- No post-processing (bloom/lens glare), baked lightmaps, reflection probes or LOD groups yet.
+- Foliage, rocks and buildings are merged into per-chunk meshes; no per-object culling inside a chunk.
+- Debug-only flags for screenshots: `-fortgilaSpawn x,z,yaw` (move viewpoint), `-fortgilaFlatMats` (flat terrain colours).
 
 ## Important decisions
 
@@ -202,9 +284,11 @@ Legend: `[ ]` not started, `[/]` in progress / partly tested, `[x]` completed an
 
 ## Next steps
 
-1. Install `Builds/Android/Fortgila.apk` on the Quest 3S (`adb install -r`), start
-   **Fortgila** from Unknown Sources, press **PLAY** — it should start a standalone
-   match with no PC. Check movement, climbing, reloading, UI clicks, frame rate.
+1. Install the new APK (GitHub release v1.1.0 or `adb install -r`), start
+   **Fortgila** from Unknown Sources. The menu bottom line must read
+   `XR: ACTIVE  HEAD: OK  LEFT: OK  RIGHT: OK`. Point with the right controller
+   and press TRIGGER on **PLAY**: after 3 s the match starts with you standing on
+   the island. Check movement, climbing, reloading, UI clicks, frame rate.
 2. If the in-app server is slow on device: reduce bot tick cost, snapshot rate or
    loot count for standalone.
 3. Test online mode from the headset against the PC server (SERVER → CHANGE →

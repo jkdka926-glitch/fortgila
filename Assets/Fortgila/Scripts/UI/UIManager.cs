@@ -22,7 +22,8 @@ namespace Fortgila
         // Panels
         VRPanel menuPanel, lobbyPanel, settingsPanel, hudPanel, invPanel, buildPanel, resultsPanel, specPanel;
         // Menu texts
-        Text statusText, nameText, urlText;
+        Text statusText, nameText, urlText, diagText;
+        float fpsSmoothed = 72f;
         // Lobby
         Text lobbyInfo, lobbyCount, lobbyTimer;
         // Settings
@@ -91,7 +92,7 @@ namespace Fortgila
 
         void BuildMenu()
         {
-            menuPanel = UIFactory.Panel("MainMenu", uiRoot, 760, 860, UIFactory.PanelBg);
+            menuPanel = UIFactory.Panel("MainMenu", uiRoot, 760, 900, UIFactory.PanelBg);
             var t = menuPanel.transform;
             UIFactory.Img(t, 40, 26, 680, 6, UIFactory.Accent);
             UIFactory.Label(t, 40, 40, 680, 70, "FORTGILA", 60, TextAnchor.MiddleCenter, UIFactory.TextCol, FontStyle.Bold);
@@ -115,6 +116,7 @@ namespace Fortgila
                 "GRAB LOOT   GRIP near a glowing beacon\n" +
                 "TALK   hold left TRIGGER (push to talk)",
                 17, TextAnchor.UpperLeft, UIFactory.Dim);
+            diagText = UIFactory.Label(t, 40, 856, 680, 30, "XR: ...", 15, TextAnchor.MiddleCenter, UIFactory.Dim);
         }
 
         void BuildLobby()
@@ -418,12 +420,30 @@ namespace Fortgila
             }
             else if (keyboard != null) keyboard = null;
 
-            // Pointer (right hand).
+            // Pointer (right hand). If the right controller is not tracked in XR,
+            // fall back to a head-gaze pointer so buttons stay usable.
             var hand = rig.right;
-            Vector3 origin = hand.worldPos + rig.AimDir(hand) * 0.03f;
-            bool click = hand.triggerDown;
-            pointer.Tick(hand, origin, rig.AimDir(hand), click);
+            Vector3 origin, dir;
+            bool click;
+            if (!rig.desktop && !rig.rightTracked)
+            {
+                origin = rig.cam.transform.position;
+                dir = rig.cam.transform.forward;
+                click = hand.triggerDown || rig.left.triggerDown;
+            }
+            else
+            {
+                origin = hand.worldPos + rig.AimDir(hand) * 0.03f;
+                dir = rig.AimDir(hand);
+                click = hand.triggerDown;
+            }
+            pointer.Tick(hand, origin, dir, click);
             PointerOverUI = pointer.overUI;
+            if (diagText != null)
+            {
+                if (Time.deltaTime > 0.0001f) fpsSmoothed = Mathf.Lerp(fpsSmoothed, 1f / Time.deltaTime, 0.05f);
+                diagText.text = rig.xrModeText + "   ·   " + Mathf.RoundToInt(fpsSmoothed) + " FPS";
+            }
 
             float now = Time.time;
             if (hitmark.activeSelf && now > hitmarkUntil) hitmark.SetActive(false);

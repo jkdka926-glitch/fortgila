@@ -38,6 +38,8 @@ namespace Fortgila
         bool autoTest, autoQueued;
         int snapCount;
         bool testLoggedStart, testLoggedSnaps;
+        bool debugSpawn;
+        float debugX, debugZ, debugYaw;
 
         // Storm wall visual (a large transparent cylinder).
         GameObject stormWall;
@@ -91,6 +93,23 @@ namespace Fortgila
             // Initial spawn area (beach camp) while in the menu.
             rig.transform.position = Island.OnGround(40f, -345f, 0.1f);
             rig.transform.rotation = Quaternion.Euler(0f, 20f, 0f);
+            // Test helper: -fortgilaSpawn x,z,yaw moves the menu viewpoint (screenshots).
+            string[] cli = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < cli.Length - 1; i++)
+            {
+                if (cli[i] != "-fortgilaSpawn") continue;
+                string[] parts = cli[i + 1].Split(',');
+                if (parts.Length >= 2 && float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sx) &&
+                    float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sz))
+                {
+                    float syaw = 0f;
+                    if (parts.Length >= 3) float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out syaw);
+                    rig.transform.position = Island.OnGround(sx, sz, 0.1f);
+                    rig.transform.rotation = Quaternion.Euler(0f, syaw, 0f);
+                    debugSpawn = true;
+                    debugX = sx; debugZ = sz; debugYaw = syaw;
+                }
+            }
             player.Disable();
 
             UIManager.I.SetName(PlayerName);
@@ -473,6 +492,31 @@ namespace Fortgila
 
             rig.transform.position = mySpawn;
             rig.transform.rotation = Quaternion.identity;
+            if (debugSpawn)
+            {
+                rig.transform.position = Island.OnGround(debugX, debugZ, 0.15f);
+                rig.transform.rotation = Quaternion.Euler(0f, debugYaw, 0f);
+                Vector3 o = rig.transform.position + Vector3.up * 1.5f;
+                if (Physics.Raycast(o, Vector3.down, out RaycastHit gh, 20f, Layers.WorldMask))
+                {
+                    var mr2 = gh.collider.GetComponent<MeshRenderer>();
+                    string matName = "?";
+                    if (mr2 != null && mr2.sharedMaterials != null && gh.collider is MeshCollider mcol && mcol.sharedMesh != null)
+                    {
+                        int tri = gh.triangleIndex;
+                        int sub = 0;
+                        for (int s = 0; s < mcol.sharedMesh.subMeshCount; s++)
+                        {
+                            var desc = mcol.sharedMesh.GetSubMesh(s);
+                            if (tri >= desc.indexStart / 3 && tri < (desc.indexStart + desc.indexCount) / 3) { sub = s; break; }
+                        }
+                        if (sub < mr2.sharedMaterials.Length && mr2.sharedMaterials[sub] != null) matName = mr2.sharedMaterials[sub].name;
+                        else matName = "sub " + sub + " of " + mr2.sharedMaterials.Length;
+                    }
+                    Debug.Log("[FortgilaTest] ground hit " + gh.collider.name + " layer=" + gh.collider.gameObject.layer + " hitY=" + gh.point.y.ToString("0.00") + " mat=" + matName + " terrainY=" + Island.HeightAt(debugX, debugZ).ToString("0.00") + " rigY=" + rig.transform.position.y.ToString("0.00"));
+                }
+                else Debug.Log("[FortgilaTest] ground ray missed at " + debugX + "," + debugZ);
+            }
             player.kills = 0;
             player.pendingEquip = null;
             player.ResetForMatch(myId);
