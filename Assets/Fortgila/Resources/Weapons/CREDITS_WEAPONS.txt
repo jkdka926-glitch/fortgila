@@ -1,0 +1,26 @@
+Weapon 3D models used by Fortgila
+=================================
+
+All weapon models in this folder are third-party 3D assets made by vinish.dev.
+They are licensed under Creative Commons Attribution 4.0 International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Source pages:
+  https://vinish.dev/free-3d-models/weapons
+  https://vinish.dev/free-3d-models/machine-guns-and-launchers
+
+Files and credit lines (as given by the author in CREDITS.txt):
+  pistol.glb   - "Pistol" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+  ar.glb       - "Assault Rifle" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+  smg.glb      - "Submachine Gun" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+  shotgun.glb  - "Pump Shotgun" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+  sniper.glb   - "Sniper Rifle" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+  knife.glb    - "Combat Knife" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+  lmg.glb      - "Bipod Light Machine Gun" by vinish.dev
+                 (https://vinish.dev/free-3d-models/machine-guns-and-launchers), CC BY 4.0
+
+Changes made by Fortgila: the .glb files were renamed only. They are loaded at
+runtime in their original orientation (+Z forward, grip down), real scale and
+real materials/textures.
+
+Each .glb file also carries its own credit line in its glTF asset.copyright field.

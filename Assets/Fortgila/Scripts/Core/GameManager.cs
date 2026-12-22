@@ -80,6 +80,7 @@ namespace Fortgila
             player.Init(rig, net);
 
             UIManager.Create(rig);
+            ControllerCalibration.Create(transform, rig);
             BuildSystem.Create(transform);
             LootManager.Create(transform);
             RemotePlayers.Create(transform);

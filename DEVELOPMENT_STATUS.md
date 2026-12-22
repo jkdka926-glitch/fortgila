@@ -1,6 +1,116 @@
 # Fortgila — Development Status
 
-Last updated: 2026-12-21 (session 8)
+Last updated: 2026-12-21 (session 9)
+
+## Session 9 — Ground-contact hitbox halved, imported weapon models, controller calibration
+
+Status: code implemented, Windows build + automated desktop tests pass, Android
+APK built. **NOT tested on a Quest 3S** (no headset on this PC), so every
+in-headset test item stays open.
+
+### 1. Ground-contact hitbox cut in half
+- The ground-contact hitbox is the player **body sphere** in `GorillaPlayer.cs`
+  (there is no Unity collider on the player: audit shows 0 player colliders,
+  0 Rigidbody, 0 CharacterController).
+- Original size (session 8): radius **0.30 m**, center **0.30 m** above the feet
+  (diameter 0.60 m, 0.60 m tall sphere sitting on the floor).
+- New size: radius **0.15 m**, center **0.15 m** above the feet (50% of the old
+  dimensions). The sphere stays on the ground under the player and stays below
+  the arms/torso. Hand spheres (r 0.115 m) are unchanged.
+- Overlap check: the body sphere (0.00 - 0.30 m) never overlaps the hand
+  spheres; no other player colliders exist. `PlayerColliderDebug` now logs
+  `bodySphere=r0.15 centerOffset=0.15`.
+- Verified on desktop: GRAVITY OK, RESPAWN OK, GROUND_PUSH OK, JUMP OK,
+  WALL_PUSH OK, CLIMB_HOLD OK, CLIMB OK. Not verified inside VR.
+
+### 2. Custom weapon models removed, imported third-party models used
+- All procedural gun code (boxes/cylinders/tubes) was removed from
+  `WeaponCatalog.cs`. No gun geometry is made in code any more.
+- Source: **vinish.dev** free weapon models, **CC BY 4.0** (credit required,
+  commercial use allowed, no login). Files: `Assets/Fortgila/Resources/Weapons/`.
+- Imported with the **glTFast 6.6.0** Unity package, original PBR textures and
+  materials, real size in metres, +Z forward, grip down. Measured lengths match
+  the asset pages (pistol 0.205 m, SMG 0.704 m, rifle 0.883 m, shotgun 1.027 m,
+  sniper 1.327 m, LMG 1.18 m, knife 0.33 m); scale factor 1.00 on all.
+- Models:
+  - pistol.glb - "Pistol" (active weapon `pistol`)
+  - ar.glb - "Assault Rifle" (active weapon `ar`)
+  - smg.glb - "Submachine Gun" (active weapon `smg`)
+  - shotgun.glb - "Pump Shotgun" (active weapon `shotgun`)
+  - sniper.glb - "Sniper Rifle" (active weapon `sniper`)
+  - lmg.glb - "Bipod Light Machine Gun" (imported + catalog entry, see note)
+  - knife.glb - "Combat Knife" (imported + catalog entry, see note)
+- Gameplay integration: real `Magazine` / `Slide` / `Pump` / `Charging_Handle` /
+  `Bolt` nodes are used for recoil and reload checks; empty anchor transforms
+  mark muzzle, magazine, bolt and foregrip. Weapon holder stays in the hand
+  frame; rest offset unchanged. First match screenshot shows the imported
+  textured pistol in the right hand.
+- Credit: `Assets/Fortgila/Resources/Weapons/CREDITS_WEAPONS.txt`, README and
+  the in-game SETTINGS panel.
+- **Note:** the game has no LMG or knife weapon type yet (only pistol, SMG,
+  rifle, shotgun, sniper exist in the network protocol). Their models are
+  imported and mapped in `WeaponCatalog`, but they are not selectable in a
+  match. Adding new weapon types (knife melee) would change gameplay and the
+  server protocol, so that was not done here.
+
+### 3. Automatic controller calibration during loading
+- New `Player/ControllerCalibration.cs`, created by `GameManager`, UI panel in
+  `UIManager` (`BuildCalibration`).
+- Loading shows the calibration panel instead of the menu. It detects both
+  Quest controllers (tracked pose valid), asks the player to hold both
+  controllers in front of them pointing forward, palms down, waits until they
+  are still, captures the grip rotation of EACH hand separately, calculates a
+  rotation offset per hand (mapped grip pose -> fingers forward / palm down,
+  clamped to 45 degrees so a hand can never flip upside down) and applies it.
+- Offsets are saved in PlayerPrefs (`fg_calL_*`, `fg_calR_*`) and loaded at
+  every start. The menu opens only after calibration is done or skipped. If no
+  controllers are found after 10 s the panel shows a clear message and offers
+  RETRY / SKIP. Tracking loss during capture goes back to waiting safely; in
+  play the last valid pose is kept and saved offsets apply again when tracking
+  returns.
+- Recalibration: SETTINGS -> RECALIBRATE CONTROLLERS runs the same flow again.
+- Fix found on the way: the visible first-person hands (`MonkeyModel.
+  UpdateFirstPerson`) were still driven by the RAW grip rotation, not by the
+  mapped hand rotation. They now use `worldRot` (grip -> hand axes ->
+  calibration), the same as aiming and network sync.
+
+### Session 9 checklists
+Ground hitbox:
+- [x] Identify ground-contact collider (body sphere in GorillaPlayer)
+- [x] Record original collider dimensions (r 0.30 m, center 0.30 m above feet)
+- [x] Reduce ground-contact hitbox to 50% (r 0.15 m, center 0.15 m)
+- [x] Verify player reaches and stays on the ground (desktop GRAVITY / RESPAWN OK)
+- [x] Test normal movement (desktop GROUND_PUSH / WALL_PUSH / CLIMB OK)
+- [x] Test jumping (desktop JUMP OK)
+- [ ] Test normal movement inside VR (no headset on this PC)
+- [ ] Test running and jumping inside VR
+
+Weapon models:
+- [x] Search for existing pistol models
+- [x] Search for existing assault rifle models
+- [x] Search for existing SMG models
+- [x] Search for existing sniper models
+- [x] Search for existing shotgun models
+- [x] Search for existing LMG models
+- [x] Search for existing knife models
+- [x] Verify asset licenses (vinish.dev, CC BY 4.0; credited in credits file, README, settings)
+- [x] Import selected models (glTFast 6.6.0; WEAPON_MODEL logs real sizes, scale 1.00)
+- [x] Configure VR hand positioning (holder in hand frame, anchors for muzzle/mag/bolt/foregrip; desktop screenshot reviewed, VR not tested)
+- [ ] Test weapon interactions in VR (firing, reload, two-handed aim not tested in headset)
+- [!] LMG and knife models imported but not selectable (no LMG/knife weapon type in the game protocol)
+
+Controller calibration:
+- [x] Create loading calibration interface
+- [x] Detect Quest controllers (tracked left/right, timeout message, RETRY / SKIP)
+- [x] Calibrate left hand (independent offset)
+- [x] Calibrate right hand (independent offset)
+- [x] Calculate rotation offsets (mapped grip pose -> fingers forward, palm down; 45 degree clamp)
+- [x] Correct wrist and palm direction (applied to aim, network, first-person arms)
+- [x] Save calibration (PlayerPrefs, loaded on every start)
+- [x] Add recalibration setting (SETTINGS -> RECALIBRATE CONTROLLERS)
+- [x] Desktop check: CALIBRATION OK (offsets applied per hand)
+- [ ] Test calibration inside Quest 3S
+- [ ] Verify hands match real controller orientation in Quest 3S
 
 ## Session 8 — Standing hands can move the player (ground assist reach)
 

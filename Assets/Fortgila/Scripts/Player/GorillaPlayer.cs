@@ -22,8 +22,13 @@ namespace Fortgila
         public float airTime;
         public float lastGroundY;
 
-        public const float Radius = 0.30f;
-        public const float CenterOffset = 0.30f;      // body sphere center above the feet
+        // Session 9: the ground-contact hitbox is the body sphere used for wall collisions
+        // and ground contact checks. It was r 0.30 m with its center 0.30 m above the feet
+        // (a 0.60 m wide, 0.60 m tall sphere). It is now HALF size: r 0.15 m, center 0.15 m
+        // above the feet, so it still sits on the ground right under the player. Hand
+        // spheres (HandRadius) are not changed.
+        public const float Radius = 0.15f;            // was 0.30
+        public const float CenterOffset = 0.15f;      // was 0.30; body sphere center above the feet
         public const float MaxSpeed = 12f;
         public const float Gravity = 18f;
         public const float HandRadius = 0.115f;

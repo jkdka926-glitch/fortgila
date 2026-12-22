@@ -20,7 +20,8 @@ namespace Fortgila
         Transform uiRoot;
 
         // Panels
-        VRPanel menuPanel, lobbyPanel, settingsPanel, hudPanel, invPanel, buildPanel, resultsPanel, specPanel;
+        VRPanel menuPanel, lobbyPanel, settingsPanel, hudPanel, invPanel, buildPanel, resultsPanel, specPanel, calPanel;
+        Text calLeft, calRight, calMsg;
         // Menu texts
         Text statusText, nameText, urlText, diagText;
         float fpsSmoothed = 72f;
@@ -84,6 +85,7 @@ namespace Fortgila
             BuildMenu();
             BuildLobby();
             BuildSettings();
+            BuildCalibration();
             BuildHud();
             BuildInventory();
             BuildBuildPanel();
@@ -93,7 +95,63 @@ namespace Fortgila
 
             pointer = new VRPointer();
             pointer.Init(rig.right.anchor);
-            ShowMenu();
+            // Loading starts with controller calibration (automatic in XR, skipped on desktop).
+            ShowCalibration();
+        }
+
+        // Controller calibration shown during loading, and again from Settings.
+        void BuildCalibration()
+        {
+            calPanel = UIFactory.Panel("Calibration", uiRoot, 760, 620, UIFactory.PanelBg);
+            var t = calPanel.transform;
+            UIFactory.Img(t, 24, 22, 712, 5, UIFactory.Accent);
+            UIFactory.Label(t, 24, 34, 712, 48, "CONTROLLER CALIBRATION", 34, TextAnchor.MiddleCenter, UIFactory.TextCol, FontStyle.Bold);
+            UIFactory.Label(t, 50, 92, 660, 96,
+                "1. Hold both Quest controllers in front of you.\n" +
+                "2. Point them forward, palms facing down.\n" +
+                "3. Keep them still for one second.\n" +
+                "Your virtual hands will be matched to your real controllers.",
+                19, TextAnchor.UpperLeft, UIFactory.TextCol);
+            calLeft = UIFactory.Label(t, 50, 206, 660, 40, "LEFT CONTROLLER:  WAITING", 22, TextAnchor.MiddleLeft, UIFactory.Dim, FontStyle.Bold);
+            calRight = UIFactory.Label(t, 50, 250, 660, 40, "RIGHT CONTROLLER:  WAITING", 22, TextAnchor.MiddleLeft, UIFactory.Dim, FontStyle.Bold);
+            calMsg = UIFactory.Label(t, 50, 306, 660, 84, "", 20, TextAnchor.MiddleCenter, new Color(1f, 0.9f, 0.45f));
+            UIFactory.Button(calPanel, 50, 410, 320, 60, "RETRY", 22, () => { if (ControllerCalibration.I != null) ControllerCalibration.I.Retry(); }, UIFactory.RowBg, UIFactory.AccentHover);
+            UIFactory.Button(calPanel, 390, 410, 320, 60, "SKIP FOR NOW", 22, () => { if (ControllerCalibration.I != null) ControllerCalibration.I.Skip(); }, UIFactory.RowBg, UIFactory.AccentHover);
+            UIFactory.Label(t, 50, 492, 660, 70,
+                "The calibration is saved for future sessions.\nIf the hands look wrong later, press RECALIBRATE CONTROLLERS in SETTINGS.",
+                16, TextAnchor.MiddleCenter, UIFactory.Dim);
+        }
+
+        public void ShowCalibration()
+        {
+            HideAllPanels();
+            Place(calPanel, 1.0f);
+            calPanel.gameObject.SetActive(true);
+            UpdateCalibration();
+        }
+
+        public void UpdateCalibration()
+        {
+            if (calPanel == null || !calPanel.gameObject.activeSelf) return;
+            var c = ControllerCalibration.I;
+            if (c == null) return;
+            bool l = c.leftDetected, r = c.rightDetected;
+            calLeft.text = "LEFT CONTROLLER:  " + (l ? "DETECTED" : "NOT DETECTED");
+            calLeft.color = l ? Green : new Color(1f, 0.45f, 0.4f);
+            calRight.text = "RIGHT CONTROLLER:  " + (r ? "DETECTED" : "NOT DETECTED");
+            calRight.color = r ? Green : new Color(1f, 0.45f, 0.4f);
+            string m = c.message;
+            Color col = new Color(1f, 0.9f, 0.45f);
+            if (c.state == ControllerCalibration.State.Capturing)
+                m = "CAPTURING  " + Mathf.RoundToInt(c.captureProgress * 100f) + "%  — hold still";
+            else if (c.state == ControllerCalibration.State.Done)
+            {
+                m = "BOTH HANDS ALIGNED. LOADING...";
+                col = Green;
+            }
+            else if (c.state == ControllerCalibration.State.NoControllers) col = new Color(1f, 0.45f, 0.4f);
+            calMsg.text = m;
+            calMsg.color = col;
         }
 
         // ------------------------------------------------------------ builders
@@ -387,13 +445,13 @@ namespace Fortgila
             UIFactory.Label(t, 30, 228, 640, 30, "ARM SWING POWER", 22, TextAnchor.MiddleLeft, UIFactory.TextCol);
             UIFactory.Button(settingsPanel, 460, 228, 90, 52, "-", 30, () => AdjustArm(-0.06f));
             UIFactory.Button(settingsPanel, 570, 228, 90, 52, "+", 30, () => AdjustArm(0.06f));
-            UIFactory.Label(t, 30, 308, 640, 150,
+            UIFactory.Label(t, 30, 300, 640, 84,
                 "ARM SWING POWER scales how fast hand pushes move you.\n" +
                 "Voice chat: hold the left TRIGGER in a match (push to talk).\n" +
-                "Everything you hear is generated in real time; there are no audio files.\n" +
-                "Change your name and server address in the main menu.",
-                17, TextAnchor.UpperLeft, UIFactory.Dim);
-            UIFactory.Button(settingsPanel, 30, 470, 640, 64, "BACK", 24, () => ShowSettings(false));
+                "Weapon models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0.",
+                16, TextAnchor.UpperLeft, UIFactory.Dim);
+            UIFactory.Button(settingsPanel, 30, 388, 640, 56, "RECALIBRATE CONTROLLERS", 22, () => { if (ControllerCalibration.I != null) ControllerCalibration.I.BeginRecalibration(); }, UIFactory.RowBg, UIFactory.AccentHover);
+            UIFactory.Button(settingsPanel, 30, 462, 640, 64, "BACK", 24, () => ShowSettings(false));
             RefreshSettings();
         }
 
@@ -603,6 +661,7 @@ namespace Fortgila
             menuPanel.gameObject.SetActive(false);
             lobbyPanel.gameObject.SetActive(false);
             settingsPanel.gameObject.SetActive(false);
+            if (calPanel != null) calPanel.gameObject.SetActive(false);
             invPanel.gameObject.SetActive(false);
             buildPanel.gameObject.SetActive(false);
             resultsPanel.gameObject.SetActive(false);

@@ -8,6 +8,27 @@ development and automated testing.
 
 Live checklist, test results and known bugs: [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 
+## Latest changes (session 9)
+
+- **Ground-contact hitbox halved**: the player body sphere in `GorillaPlayer` is
+  now r 0.15 m with its center 0.15 m above the feet (was r 0.30 m / center
+  0.30 m). It stays on the ground under the player; hand spheres are unchanged.
+- **Imported weapon models**: all custom procedural gun models were removed.
+  Weapons are imported `.glb` models from **vinish.dev** (CC BY 4.0, credit in
+  `Assets/Fortgila/Resources/Weapons/CREDITS_WEAPONS.txt`, SETTINGS and here):
+  pistol, assault rifle, SMG, shotgun, sniper, combat knife and LMG. They load
+  via the glTFast 6.6.0 package with their own textures, real scale, +Z forward.
+  The knife and LMG models are imported and mapped in `WeaponCatalog`, but the
+  game has no knife/LMG weapon type yet (only pistol, SMG, rifle, shotgun and
+  sniper exist in the network protocol).
+- **Controller calibration during loading**: a calibration screen detects both
+  Quest controllers, asks the player to hold them forward with palms down,
+  captures each controller's pose, calculates a separate rotation offset per
+  hand (clamped to 45 degrees), applies it to the virtual hands and saves it.
+  The menu opens only after calibration is done or skipped. SETTINGS has a new
+  **RECALIBRATE CONTROLLERS** button. The visible first-person hands now use
+  the mapped hand rotation (grip -> hand axes -> calibration).
+
 ## What is in this folder
 
 | Path | Contents |
@@ -16,6 +37,7 @@ Live checklist, test results and known bugs: [DEVELOPMENT_STATUS.md](DEVELOPMENT
 | `Assets/Fortgila/Editor/FortgilaBuild.cs` | Editor setup, main-scene generator, Windows and Android builds |
 | `Assets/Fortgila/Scenes/Main.unity` | The only scene; everything else is built at runtime by `GameManager` |
 | `Assets/Fortgila/Resources/Shaders/` | Holder materials that keep URP shaders in the player build |
+| `Assets/Fortgila/Resources/Weapons/` | Imported third-party weapon models (vinish.dev, CC BY 4.0) and their credits file |
 | `Assets/XR/`, `Assets/Settings/` | OpenXR settings (Meta Quest Support, Touch controllers) and URP mobile pipeline |
 | `Server/` | Authoritative Node.js WebSocket server, protocol doc and tests |
 | `Tools/client-smoke.sh` | Runs the Windows test build against the local server |
@@ -32,8 +54,18 @@ Live checklist, test results and known bugs: [DEVELOPMENT_STATUS.md](DEVELOPMENT
 - **Networking**: dedicated authoritative Node.js server (`ws` only), JSON over
   WebSocket. Protocol: [Server/PROTOCOL.md](Server/PROTOCOL.md).
 - **Voice**: push-to-talk, PCM16 16 kHz, 40 ms binary frames relayed by the server.
-- World, weapons, buildings, UI, effects and sound are generated from code at
-  runtime, so the project has no external art or audio assets.
+- World, buildings, UI, effects and sound are generated from code at runtime.
+  The only external art assets are the weapon models in
+  `Assets/Fortgila/Resources/Weapons/` (vinish.dev, CC BY 4.0; imported with
+  the `com.unity.cloud.gltfast` 6.6.0 package).
+
+## Third-party credits
+
+- Weapon 3D models: "Pistol", "Assault Rifle", "Submachine Gun", "Pump
+  Shotgun", "Sniper Rifle", "Combat Knife" by vinish.dev
+  (https://vinish.dev/free-3d-models/), CC BY 4.0; "Bipod Light Machine Gun"
+  by vinish.dev (https://vinish.dev/free-3d-models/machine-guns-and-launchers/),
+  CC BY 4.0. Files were renamed only.
 
 ## Requirements
 

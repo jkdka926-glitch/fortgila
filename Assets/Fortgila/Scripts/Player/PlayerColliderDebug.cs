@@ -4,7 +4,8 @@
 //
 // Collider audit result: the player has NO Unity colliders, no Rigidbody and
 // no CharacterController. Locomotion uses code shapes in GorillaPlayer:
-//   - body sphere: radius 0.30 m, center 0.30 m above the feet
+//   - body sphere (ground-contact hitbox): radius 0.15 m, center 0.15 m above the feet
+//     (session 9: halved from r 0.30 m / center 0.30 m)
 //   - hand spheres: radius 0.115 m each, at the tracked hand positions
 // So the theory that an oversized chest collider pushes the player up is not
 // correct: there is no chest collider at all.

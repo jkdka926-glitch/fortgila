@@ -44,6 +44,15 @@ namespace Fortgila
         public TrackingOriginModeFlags originMode = TrackingOriginModeFlags.Unknown;
         public float originYOffset;
         public bool testHands;   // automated physics test drives the hand anchors
+        // Saved controller calibration offsets (identity = built-in grip -> hand mapping).
+        // Set by ControllerCalibration; left and right hand are independent.
+        public Quaternion calL = Quaternion.identity, calR = Quaternion.identity;
+        public bool hasCalibration;
+        // Final hand bone world rotation: tracked grip pose -> hand bone axes -> user calibration.
+        public Quaternion HandRot(Hand h, bool rightHand)
+        {
+            return h.anchor.rotation * HandFromGrip(rightHand) * (rightHand ? calR : calL);
+        }
         public Transform LeftHand => left.anchor;
         public Transform RightHand => right.anchor;
 
@@ -401,16 +410,19 @@ namespace Fortgila
             }
             if (fpModel.gameObject.activeSelf != show) fpModel.gameObject.SetActive(show);
             if (!show) return;
+            // Session 9: the visible first-person hands now use the MAPPED hand rotation
+            // (grip -> hand bone axes -> calibration), not the raw grip rotation, so the
+            // monkey hands match the real controllers like the aim / network rotation.
             fpModel.UpdateFirstPerson(cam.transform.position, cam.transform.rotation,
-                left.anchor.position, left.anchor.rotation, right.anchor.position, right.anchor.rotation,
+                left.anchor.position, left.worldRot, right.anchor.position, right.worldRot,
                 left.curl, right.curl, dt);
         }
 
         void UpdateVelocity(float dt, Hand h, bool rightHand)
         {
             h.worldPos = h.anchor.position;
-            // Hand bone rotation = controller grip rotation * grip->hand mapping.
-            h.worldRot = h.anchor.rotation * HandFromGrip(rightHand);
+            // Hand bone rotation = controller grip rotation * grip->hand mapping * calibration.
+            h.worldRot = HandRot(h, rightHand);
             if (dt > 1e-5f)
             {
                 Vector3 raw = (h.worldPos - h.prevWorldPos) / dt;

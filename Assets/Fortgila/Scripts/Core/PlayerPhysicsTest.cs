@@ -60,6 +60,21 @@ namespace Fortgila
                         Vector3 worldFingers = rig.right.anchor.rotation * VRRig.HandFromGrip(true) * Vector3.forward;
                         ok = ok && Vector3.Dot(gripFingers.normalized, worldFingers.normalized) > 0.999f;
                         Debug.Log("[FortgilaScript] HAND_MAP " + (ok ? "OK" : "FAIL") + " R fingers(grip)=" + F(rf) + " palm=" + F(rp) + " L fingers=" + F(lf) + " palm=" + F(lp) + " worldFingersMatch=" + (Vector3.Dot(gripFingers.normalized, worldFingers.normalized) > 0.999f));
+                        // Controller calibration check: left and right offsets are applied independently
+                        // to the final hand rotation (anchor * grip->hand mapping * calibration).
+                        rig.calR = Quaternion.Euler(10f, 0f, 0f);
+                        rig.calL = Quaternion.Euler(0f, 15f, 5f);
+                        rig.right.anchor.rotation = Quaternion.Euler(20f, 30f, 40f);
+                        rig.left.anchor.rotation = Quaternion.Euler(5f, 10f, 15f);
+                        Quaternion er = rig.right.anchor.rotation * VRRig.HandFromGrip(true) * rig.calR;
+                        Quaternion el = rig.left.anchor.rotation * VRRig.HandFromGrip(false) * rig.calL;
+                        bool rApplied = Quaternion.Angle(rig.HandRot(rig.right, true), er) < 0.01f;
+                        bool lApplied = Quaternion.Angle(rig.HandRot(rig.left, false), el) < 0.01f;
+                        bool changed = Quaternion.Angle(rig.HandRot(rig.right, true), rig.right.anchor.rotation * VRRig.HandFromGrip(true)) > 5f;
+                        bool cok = rApplied && lApplied && changed;
+                        rig.calR = rig.calL = Quaternion.identity;
+                        Debug.Log("[FortgilaScript] CALIBRATION " + (cok ? "OK" : "FAIL") + " R offset applied=" + rApplied + " L offset applied=" + lApplied);
+                        rig.left.anchor.rotation = Quaternion.identity;
                         BeginPush(gm);
                     }
                     break;
